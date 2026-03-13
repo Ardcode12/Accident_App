@@ -1,0 +1,72 @@
+{
+  "classes": {
+    "0": "no_accident",
+    "1": "normal_traffic",
+    "2": "accident"
+  },
+  "severity_mapping": {
+    "no_accident": {
+      "severity": "NO_INCIDENT",
+      "priority": 0,
+      "ambulance": false,
+      "color": "GREEN"
+    },
+    "normal_traffic": {
+      "severity": "TRAFFIC",
+      "priority": 0,
+      "ambulance": false,
+      "color": "BLUE"
+    },
+    "accident": {
+      "severity": "DETECTED",
+      "priority": 1,
+      "ambulance": true,
+      "color": "RED",
+      "note": "Combine with sensor data for Minor/Moderate/Severe"
+    }
+  },
+  "sensor_severity_rules": {
+    "MINOR": {
+      "vibration_g": "1.5 - 3.0",
+      "sound_db": "85 - 95",
+      "speed_drop": "40% - 60%",
+      "gas_ppm": "< 200"
+    },
+    "MODERATE": {
+      "vibration_g": "3.0 - 8.0",
+      "sound_db": "95 - 115",
+      "speed_drop": "60% - 85%",
+      "gas_ppm": "200 - 500"
+    },
+    "SEVERE": {
+      "vibration_g": "> 8.0",
+      "sound_db": "> 115",
+      "speed_drop": "> 85%",
+      "gas_ppm": "> 500"
+    }
+  },
+  "model_info": {
+    "architecture": "MobileNetV2 + Custom Head",
+    "input_shape": [
+      1,
+      224,
+      224,
+      3
+    ],
+    "output_shape": [
+      1,
+      3
+    ],
+    "input_dtype": "float32",
+    "preprocessing": "divide by 255.0",
+    "recommended_tflite": "accident_model_fp16.tflite"
+  },
+  "fusion_weights": {
+    "visual_ml": 0.35,
+    "audio_ml": 0.2,
+    "vibration_sensor": 0.2,
+    "sound_level": 0.1,
+    "radar_sensor": 0.1,
+    "gas_sensor": 0.05
+  }
+}
