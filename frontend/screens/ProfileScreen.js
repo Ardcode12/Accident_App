@@ -10,12 +10,14 @@ import {
     ActivityIndicator,
     Dimensions,
     StatusBar,
+    Platform,
+    Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../context/ApiContext';
-import { Colors, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
 const { width } = Dimensions.get('window');
 
@@ -55,7 +57,7 @@ const ProfileScreen = () => {
         );
     };
 
-    const renderInfoRow = (icon, label, value, iconBg = Colors.errorBg, iconColor = Colors.primary) => (
+    const renderInfoRow = (icon, label, value, iconBg = Colors.primaryMuted, iconColor = Colors.primary) => (
         <View style={styles.infoRow}>
             <View style={[styles.infoIconContainer, { backgroundColor: iconBg }]}>
                 <Ionicons name={icon} size={18} color={iconColor} />
@@ -69,7 +71,7 @@ const ProfileScreen = () => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={Colors.primary} />
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
             <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Profile Header with Gradient */}
@@ -149,7 +151,7 @@ const ProfileScreen = () => {
                         <View style={styles.availabilityHeader}>
                             <View style={[
                                 styles.availabilityDot,
-                                { backgroundColor: isAvailable ? Colors.success : Colors.gray400 }
+                                { backgroundColor: isAvailable ? Colors.success : Colors.textMuted }
                             ]} />
                             <Text style={styles.availabilityTitle}>
                                 {isAvailable ? 'Available for Alerts' : 'Currently Unavailable'}
@@ -160,12 +162,12 @@ const ProfileScreen = () => {
                             <View style={styles.availabilityInfo}>
                                 <View style={[
                                     styles.availabilityIconContainer,
-                                    { backgroundColor: isAvailable ? Colors.successBg : Colors.gray100 }
+                                    { backgroundColor: isAvailable ? Colors.successBg : Colors.glass }
                                 ]}>
                                     <Ionicons
                                         name={isAvailable ? 'notifications' : 'notifications-off'}
                                         size={24}
-                                        color={isAvailable ? Colors.success : Colors.gray400}
+                                        color={isAvailable ? Colors.success : Colors.textMuted}
                                     />
                                 </View>
                                 <View style={{ flex: 1 }}>
@@ -183,9 +185,9 @@ const ProfileScreen = () => {
                                 <Switch
                                     value={isAvailable}
                                     onValueChange={toggleAvailability}
-                                    trackColor={{ false: Colors.gray200, true: Colors.successBg }}
-                                    thumbColor={isAvailable ? Colors.success : Colors.gray400}
-                                    ios_backgroundColor={Colors.gray200}
+                                    trackColor={{ false: Colors.surface, true: Colors.successBg }}
+                                    thumbColor={isAvailable ? Colors.success : Colors.textMuted}
+                                    ios_backgroundColor={Colors.surface}
                                 />
                             )}
                         </View>
@@ -196,13 +198,13 @@ const ProfileScreen = () => {
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
                         <View style={[styles.sectionIcon, { backgroundColor: Colors.infoBg }]}>
-                            <Ionicons name="person" size={16} color={Colors.secondary} />
+                            <Ionicons name="person" size={16} color={Colors.info} />
                         </View>
                         <Text style={styles.sectionTitle}>Contact Information</Text>
                     </View>
 
                     <View style={styles.infoCard}>
-                        {renderInfoRow('mail', 'Email Address', user?.email, Colors.infoBg, Colors.secondary)}
+                        {renderInfoRow('mail', 'Email Address', user?.email, Colors.infoBg, Colors.info)}
                         <View style={styles.divider} />
                         {renderInfoRow('call', 'Phone Number', user?.phone, Colors.successBg, Colors.success)}
                     </View>
@@ -224,13 +226,13 @@ const ProfileScreen = () => {
                             <>
                                 {renderInfoRow('card', 'License Number', user?.license_number, Colors.warningBg, Colors.warning)}
                                 <View style={styles.divider} />
-                                {renderInfoRow('bus', 'Ambulance Number', user?.ambulance_number, Colors.errorBg, Colors.primary)}
+                                {renderInfoRow('bus', 'Ambulance Number', user?.ambulance_number, Colors.primaryMuted, Colors.primary)}
                             </>
                         ) : (
                             <>
                                 {renderInfoRow('car', 'Vehicle Number', user?.vehicle_number, Colors.warningBg, Colors.warning)}
                                 <View style={styles.divider} />
-                                {renderInfoRow('options', 'Vehicle Type', user?.vehicle_type, Colors.infoBg, Colors.secondary)}
+                                {renderInfoRow('options', 'Vehicle Type', user?.vehicle_type, Colors.infoBg, Colors.info)}
                             </>
                         )}
                     </View>
@@ -239,8 +241,8 @@ const ProfileScreen = () => {
                 {/* Quick Actions */}
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <View style={[styles.sectionIcon, { backgroundColor: Colors.gray100 }]}>
-                            <Ionicons name="settings" size={16} color={Colors.gray600} />
+                        <View style={[styles.sectionIcon, { backgroundColor: Colors.glass }]}>
+                            <Ionicons name="settings" size={16} color={Colors.textSecondary} />
                         </View>
                         <Text style={styles.sectionTitle}>Quick Actions</Text>
                     </View>
@@ -249,11 +251,11 @@ const ProfileScreen = () => {
                         <TouchableOpacity style={styles.actionRow}>
                             <View style={styles.actionLeft}>
                                 <View style={[styles.actionIcon, { backgroundColor: Colors.infoBg }]}>
-                                    <Ionicons name="document-text" size={18} color={Colors.secondary} />
+                                    <Ionicons name="document-text" size={18} color={Colors.info} />
                                 </View>
                                 <Text style={styles.actionText}>Response History</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color={Colors.gray300} />
+                            <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
                         </TouchableOpacity>
 
                         <View style={styles.divider} />
@@ -265,7 +267,7 @@ const ProfileScreen = () => {
                                 </View>
                                 <Text style={styles.actionText}>Notification Settings</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color={Colors.gray300} />
+                            <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
                         </TouchableOpacity>
 
                         <View style={styles.divider} />
@@ -277,7 +279,7 @@ const ProfileScreen = () => {
                                 </View>
                                 <Text style={styles.actionText}>Help & Support</Text>
                             </View>
-                            <Ionicons name="chevron-forward" size={20} color={Colors.gray300} />
+                            <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -303,7 +305,7 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.background,
+        backgroundColor: Colors.bg,
     },
     headerGradient: {
         paddingTop: Spacing.huge + 20,
@@ -355,10 +357,11 @@ const styles = StyleSheet.create({
         width: 32,
         height: 32,
         borderRadius: 16,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
+        borderWidth: 2,
+        borderColor: Colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        ...Shadows.medium,
     },
     userName: {
         fontSize: Typography.h3,
@@ -391,16 +394,31 @@ const styles = StyleSheet.create({
         fontSize: Typography.bodySmall,
         fontWeight: Typography.fontMedium,
     },
+    emailVerificationBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.xs,
+        borderRadius: BorderRadius.round,
+        gap: Spacing.xs,
+        marginTop: Spacing.sm,
+    },
+    emailVerificationText: {
+        fontSize: Typography.caption,
+        fontWeight: Typography.fontMedium,
+    },
     availabilityWrapper: {
         marginTop: -50,
         paddingHorizontal: Spacing.xl,
         marginBottom: Spacing.lg,
     },
     availabilityCard: {
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
         borderRadius: BorderRadius.lg,
         padding: Spacing.lg,
-        ...Shadows.large,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
+        ...Shadows.md,
     },
     availabilityHeader: {
         flexDirection: 'row',
@@ -416,7 +434,7 @@ const styles = StyleSheet.create({
     availabilityTitle: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
-        color: Colors.gray800,
+        color: Colors.text,
     },
     availabilityContent: {
         flexDirection: 'row',
@@ -438,7 +456,7 @@ const styles = StyleSheet.create({
     },
     availabilityDesc: {
         fontSize: Typography.bodySmall,
-        color: Colors.gray500,
+        color: Colors.textSecondary,
     },
     section: {
         paddingHorizontal: Spacing.xl,
@@ -460,14 +478,15 @@ const styles = StyleSheet.create({
     sectionTitle: {
         fontSize: Typography.body,
         fontWeight: Typography.fontSemiBold,
-        color: Colors.gray600,
+        color: Colors.textMuted,
         textTransform: 'uppercase',
         letterSpacing: 0.5,
     },
     infoCard: {
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
         borderRadius: BorderRadius.lg,
-        ...Shadows.small,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
         overflow: 'hidden',
     },
     infoRow: {
@@ -488,23 +507,24 @@ const styles = StyleSheet.create({
     },
     infoLabel: {
         fontSize: Typography.caption,
-        color: Colors.gray400,
+        color: Colors.textMuted,
         marginBottom: 2,
     },
     infoValue: {
         fontSize: Typography.body,
-        color: Colors.gray800,
+        color: Colors.text,
         fontWeight: Typography.fontMedium,
     },
     divider: {
         height: 1,
-        backgroundColor: Colors.gray100,
+        backgroundColor: Colors.border,
         marginHorizontal: Spacing.lg,
     },
     actionsCard: {
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
         borderRadius: BorderRadius.lg,
-        ...Shadows.small,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
         overflow: 'hidden',
     },
     actionRow: {
@@ -527,38 +547,24 @@ const styles = StyleSheet.create({
     },
     actionText: {
         fontSize: Typography.body,
-        color: Colors.gray800,
+        color: Colors.text,
         fontWeight: Typography.fontMedium,
     },
     logoutButton: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.primaryMuted,
         borderRadius: BorderRadius.md,
         paddingVertical: Spacing.lg,
-        borderWidth: 2,
+        borderWidth: 1.5,
         borderColor: Colors.primary,
         gap: Spacing.sm,
-        ...Shadows.small,
     },
     logoutText: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
         color: Colors.primary,
-    },
-    emailVerificationBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: Spacing.md,
-        paddingVertical: Spacing.xs,
-        borderRadius: BorderRadius.round,
-        gap: Spacing.xs,
-        marginTop: Spacing.sm,
-    },
-    emailVerificationText: {
-        fontSize: Typography.caption,
-        fontWeight: Typography.fontMedium,
     },
 });
 

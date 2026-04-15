@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
     View,
     Text,
@@ -9,14 +9,17 @@ import {
     ActivityIndicator,
     Dimensions,
     Linking,
+    StatusBar,
+    Animated,
+    Platform,
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-// Using native fetch instead of axios
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { API_URL } from '../context/ApiContext';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
 const { width, height } = Dimensions.get('window');
 
@@ -27,20 +30,42 @@ const AlertDetailScreen = ({ route, navigation }) => {
     const [loading, setLoading] = useState(false);
     const [accepted, setAccepted] = useState(accident.status === 'accepted');
 
-    const getSeverityColor = (severity) => {
+    // Animations
+    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const glowAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulseAnim, { toValue: 1.3, duration: 1500, useNativeDriver: true }),
+                Animated.timing(pulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
+            ])
+        ).start();
+
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(glowAnim, { toValue: 1, duration: 2500, useNativeDriver: true }),
+                Animated.timing(glowAnim, { toValue: 0, duration: 2500, useNativeDriver: true }),
+            ])
+        ).start();
+    }, []);
+
+    const getSeverityConfig = (severity) => {
         switch (severity) {
             case 'critical':
-                return '#DC2626';
+                return { color: Colors.error, icon: 'alert-circle', label: 'Critical', gradient: Gradients.error };
             case 'high':
-                return '#F97316';
+                return { color: '#FB923C', icon: 'warning', label: 'High', gradient: ['#FB923C', '#F97316'] };
             case 'medium':
-                return '#F59E0B';
+                return { color: Colors.warning, icon: 'information-circle', label: 'Medium', gradient: Gradients.warning };
             case 'low':
-                return '#22C55E';
+                return { color: Colors.success, icon: 'checkmark-circle', label: 'Low', gradient: Gradients.success };
             default:
-                return '#6B7280';
+                return { color: Colors.textMuted, icon: 'help-circle', label: 'Unknown', gradient: [Colors.textMuted, Colors.textMuted] };
         }
     };
+
+    const severityConfig = getSeverityConfig(accident.severity);
 
     const handleAccept = async () => {
         setLoading(true);
@@ -152,300 +177,472 @@ const AlertDetailScreen = ({ route, navigation }) => {
     };
 
     return (
-        <ScrollView style={styles.container} bounces={false}>
-            {/* Map */}
-            <View style={styles.mapContainer}>
-                <MapView
-                    style={styles.map}
-                    provider={PROVIDER_GOOGLE}
-                    initialRegion={{
-                        latitude: accident.location_lat,
-                        longitude: accident.location_lng,
-                        latitudeDelta: 0.01,
-                        longitudeDelta: 0.01,
-                    }}
-                >
-                    <Marker
-                        coordinate={{
-                            latitude: accident.location_lat,
-                            longitude: accident.location_lng,
-                        }}
-                        title="Accident Location"
+        <View style={styles.container}>
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+
+            <ScrollView style={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
+                {/* Location Hero Card (replaces map) */}
+                <View style={styles.locationHero}>
+                    <LinearGradient
+                        colors={[Colors.bgElevated, Colors.bg]}
+                        style={styles.locationHeroGradient}
                     >
-                        <View style={styles.markerContainer}>
-                            <Ionicons name="warning" size={24} color="#fff" />
+                        {/* Decorative circles */}
+                        <View style={styles.heroDecor1} />
+                        <View style={styles.heroDecor2} />
+
+                        {/* Animated pulse marker */}
+                        <View style={styles.markerWrapper}>
+                            <Animated.View
+                                style={[
+                                    styles.markerPulse,
+                                    {
+                                        transform: [{ scale: pulseAnim }],
+                                        opacity: glowAnim.interpolate({
+                                            inputRange: [0, 1],
+                                            outputRange: [0.5, 0],
+                                        }),
+                                    },
+                                ]}
+                            />
+                            <LinearGradient colors={Gradients.primary} style={styles.markerIcon}>
+                                <Ionicons name="warning" size={28} color={Colors.white} />
+                            </LinearGradient>
                         </View>
-                    </Marker>
-                </MapView>
-            </View>
 
-            {/* Details Card */}
-            <View style={styles.detailsCard}>
-                {/* Severity Badge */}
-                <View style={styles.severityContainer}>
-                    <View
-                        style={[
-                            styles.severityBadge,
-                            { backgroundColor: getSeverityColor(accident.severity) },
-                        ]}
-                    >
-                        <Text style={styles.severityText}>
-                            {accident.severity?.toUpperCase()} SEVERITY
-                        </Text>
-                    </View>
-                    <Text style={styles.accidentId}>ID: #{accident.id}</Text>
+                        <Text style={styles.heroTitle}>Accident Detected</Text>
+
+                        {/* Coordinates */}
+                        <View style={styles.coordsRow}>
+                            <View style={styles.coordBadge}>
+                                <Ionicons name="location" size={14} color={Colors.primary} />
+                                <Text style={styles.coordText}>
+                                    {accident.location_lat.toFixed(4)}, {accident.location_lng.toFixed(4)}
+                                </Text>
+                            </View>
+                        </View>
+
+                        {/* Open in Maps button */}
+                        <TouchableOpacity style={styles.openMapsHeroBtn} onPress={openMapsApp} activeOpacity={0.8}>
+                            <Ionicons name="map" size={16} color={Colors.secondary} />
+                            <Text style={styles.openMapsHeroBtnText}>View on Map</Text>
+                            <Ionicons name="open-outline" size={14} color={Colors.secondary} />
+                        </TouchableOpacity>
+                    </LinearGradient>
                 </View>
 
-                {/* Location */}
-                <View style={styles.infoRow}>
-                    <Ionicons name="location" size={22} color="#DC2626" />
-                    <View style={styles.infoContent}>
-                        <Text style={styles.infoLabel}>Location</Text>
-                        <Text style={styles.infoValue}>
-                            {accident.location_address ||
-                                `${accident.location_lat.toFixed(6)}, ${accident.location_lng.toFixed(6)}`}
-                        </Text>
-                    </View>
-                </View>
-
-                {/* Time */}
-                <View style={styles.infoRow}>
-                    <Ionicons name="time" size={22} color="#DC2626" />
-                    <View style={styles.infoContent}>
-                        <Text style={styles.infoLabel}>Reported At</Text>
-                        <Text style={styles.infoValue}>
-                            {new Date(accident.reported_at).toLocaleString()}
-                        </Text>
-                    </View>
-                </View>
-
-                {/* Distance & ETA (if accepted) */}
-                {accident.distance_km && (
-                    <View style={styles.infoRow}>
-                        <Ionicons name="navigate" size={22} color="#DC2626" />
-                        <View style={styles.infoContent}>
-                            <Text style={styles.infoLabel}>Distance & ETA</Text>
-                            <Text style={styles.infoValue}>
-                                {accident.distance_km} km • {accident.eta_minutes} min
+                {/* Details Card */}
+                <View style={styles.detailsCard}>
+                    {/* Severity Badge */}
+                    <View style={styles.severityContainer}>
+                        <LinearGradient
+                            colors={severityConfig.gradient}
+                            style={styles.severityBadge}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                        >
+                            <Ionicons name={severityConfig.icon} size={14} color={Colors.white} />
+                            <Text style={styles.severityText}>
+                                {severityConfig.label?.toUpperCase()} SEVERITY
                             </Text>
+                        </LinearGradient>
+                        <View style={styles.accidentIdBadge}>
+                            <Text style={styles.accidentId}>ID: #{accident.id}</Text>
                         </View>
                     </View>
-                )}
 
-                {/* Description */}
-                {accident.description && (
-                    <View style={styles.infoRow}>
-                        <Ionicons name="document-text" size={22} color="#DC2626" />
-                        <View style={styles.infoContent}>
-                            <Text style={styles.infoLabel}>Description</Text>
-                            <Text style={styles.infoValue}>{accident.description}</Text>
+                    {/* Info Cards */}
+                    <View style={styles.infoCard}>
+                        {/* Location */}
+                        <View style={styles.infoRow}>
+                            <View style={[styles.infoIconBg, { backgroundColor: Colors.primaryMuted }]}>
+                                <Ionicons name="location" size={20} color={Colors.primary} />
+                            </View>
+                            <View style={styles.infoContent}>
+                                <Text style={styles.infoLabel}>Location</Text>
+                                <Text style={styles.infoValue}>
+                                    {accident.location_address ||
+                                        `${accident.location_lat.toFixed(6)}, ${accident.location_lng.toFixed(6)}`}
+                                </Text>
+                            </View>
                         </View>
+
+                        <View style={styles.infoSeparator} />
+
+                        {/* Time */}
+                        <View style={styles.infoRow}>
+                            <View style={[styles.infoIconBg, { backgroundColor: Colors.accentMuted }]}>
+                                <Ionicons name="time" size={20} color={Colors.accent} />
+                            </View>
+                            <View style={styles.infoContent}>
+                                <Text style={styles.infoLabel}>Reported At</Text>
+                                <Text style={styles.infoValue}>
+                                    {new Date(accident.reported_at).toLocaleString()}
+                                </Text>
+                            </View>
+                        </View>
+
+                        {/* Distance & ETA */}
+                        {accident.distance_km && (
+                            <>
+                                <View style={styles.infoSeparator} />
+                                <View style={styles.infoRow}>
+                                    <View style={[styles.infoIconBg, { backgroundColor: Colors.secondaryMuted }]}>
+                                        <Ionicons name="navigate" size={20} color={Colors.secondary} />
+                                    </View>
+                                    <View style={styles.infoContent}>
+                                        <Text style={styles.infoLabel}>Distance & ETA</Text>
+                                        <Text style={styles.infoValue}>
+                                            {accident.distance_km} km • {accident.eta_minutes} min
+                                        </Text>
+                                    </View>
+                                </View>
+                            </>
+                        )}
+
+                        {/* Description */}
+                        {accident.description && (
+                            <>
+                                <View style={styles.infoSeparator} />
+                                <View style={styles.infoRow}>
+                                    <View style={[styles.infoIconBg, { backgroundColor: Colors.goldMuted }]}>
+                                        <Ionicons name="document-text" size={20} color={Colors.gold} />
+                                    </View>
+                                    <View style={styles.infoContent}>
+                                        <Text style={styles.infoLabel}>Description</Text>
+                                        <Text style={styles.infoValue}>{accident.description}</Text>
+                                    </View>
+                                </View>
+                            </>
+                        )}
                     </View>
-                )}
 
-                {/* Action Buttons */}
-                <View style={styles.actionContainer}>
-                    {!accepted && accident.status !== 'completed' && (
-                        <>
-                            <TouchableOpacity
-                                style={styles.rejectButton}
-                                onPress={handleReject}
-                                disabled={loading}
-                            >
-                                <Ionicons name="close" size={24} color="#DC2626" />
-                                <Text style={styles.rejectButtonText}>Reject</Text>
-                            </TouchableOpacity>
+                    {/* Action Buttons */}
+                    <View style={styles.actionContainer}>
+                        {!accepted && accident.status !== 'completed' && (
+                            <>
+                                <TouchableOpacity
+                                    style={styles.rejectButton}
+                                    onPress={handleReject}
+                                    disabled={loading}
+                                    activeOpacity={0.8}
+                                >
+                                    <Ionicons name="close" size={22} color={Colors.error} />
+                                    <Text style={styles.rejectButtonText}>Reject</Text>
+                                </TouchableOpacity>
 
-                            <TouchableOpacity
-                                style={[styles.acceptButton, loading && styles.disabledButton]}
-                                onPress={handleAccept}
-                                disabled={loading}
-                            >
-                                {loading ? (
-                                    <ActivityIndicator color="#fff" />
-                                ) : (
-                                    <>
-                                        <Ionicons name="checkmark" size={24} color="#fff" />
-                                        <Text style={styles.acceptButtonText}>Accept</Text>
-                                    </>
-                                )}
-                            </TouchableOpacity>
-                        </>
-                    )}
+                                <TouchableOpacity
+                                    style={[styles.acceptButton, loading && styles.disabledButton]}
+                                    onPress={handleAccept}
+                                    disabled={loading}
+                                    activeOpacity={0.8}
+                                >
+                                    <LinearGradient
+                                        colors={loading ? [Colors.surface, Colors.bgCard] : Gradients.success}
+                                        style={styles.gradientBtn}
+                                        start={{ x: 0, y: 0 }}
+                                        end={{ x: 1, y: 0 }}
+                                    >
+                                        {loading ? (
+                                            <ActivityIndicator color={Colors.white} />
+                                        ) : (
+                                            <>
+                                                <Ionicons name="checkmark" size={22} color={Colors.white} />
+                                                <Text style={styles.gradientBtnText}>Accept</Text>
+                                            </>
+                                        )}
+                                    </LinearGradient>
+                                </TouchableOpacity>
+                            </>
+                        )}
 
-                    {accepted && accident.status !== 'completed' && (
-                        <>
-                            <TouchableOpacity
-                                style={styles.navigateButton}
-                                onPress={openMapsApp}
-                            >
-                                <Ionicons name="navigate" size={24} color="#fff" />
-                                <Text style={styles.navigateButtonText}>Navigate</Text>
-                            </TouchableOpacity>
+                        {accepted && accident.status !== 'completed' && (
+                            <>
+                                <TouchableOpacity
+                                    style={styles.navigateButton}
+                                    onPress={openMapsApp}
+                                    activeOpacity={0.8}
+                                >
+                                    <LinearGradient
+                                        colors={Gradients.ocean}
+                                        style={styles.gradientBtn}
+                                        start={{ x: 0, y: 0 }}
+                                        end={{ x: 1, y: 0 }}
+                                    >
+                                        <Ionicons name="navigate" size={22} color={Colors.white} />
+                                        <Text style={styles.gradientBtnText}>Navigate</Text>
+                                    </LinearGradient>
+                                </TouchableOpacity>
 
-                            <TouchableOpacity
-                                style={styles.completeButton}
-                                onPress={handleComplete}
-                                disabled={loading}
-                            >
-                                {loading ? (
-                                    <ActivityIndicator color="#fff" />
-                                ) : (
-                                    <>
-                                        <Ionicons name="checkmark-done" size={24} color="#fff" />
-                                        <Text style={styles.completeButtonText}>Complete</Text>
-                                    </>
-                                )}
-                            </TouchableOpacity>
-                        </>
-                    )}
+                                <TouchableOpacity
+                                    style={[styles.completeButton, loading && styles.disabledButton]}
+                                    onPress={handleComplete}
+                                    disabled={loading}
+                                    activeOpacity={0.8}
+                                >
+                                    <LinearGradient
+                                        colors={loading ? [Colors.surface, Colors.bgCard] : Gradients.success}
+                                        style={styles.gradientBtn}
+                                        start={{ x: 0, y: 0 }}
+                                        end={{ x: 1, y: 0 }}
+                                    >
+                                        {loading ? (
+                                            <ActivityIndicator color={Colors.white} />
+                                        ) : (
+                                            <>
+                                                <Ionicons name="checkmark-done" size={22} color={Colors.white} />
+                                                <Text style={styles.gradientBtnText}>Complete</Text>
+                                            </>
+                                        )}
+                                    </LinearGradient>
+                                </TouchableOpacity>
+                            </>
+                        )}
 
-                    {accident.status === 'completed' && (
-                        <View style={styles.completedBadge}>
-                            <Ionicons name="checkmark-circle" size={24} color="#22C55E" />
-                            <Text style={styles.completedText}>Response Completed</Text>
-                        </View>
-                    )}
+                        {accident.status === 'completed' && (
+                            <View style={styles.completedBadge}>
+                                <Ionicons name="checkmark-circle" size={24} color={Colors.success} />
+                                <Text style={styles.completedText}>Response Completed</Text>
+                            </View>
+                        )}
+                    </View>
                 </View>
-            </View>
-        </ScrollView>
+            </ScrollView>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: Colors.bg,
     },
-    mapContainer: {
-        height: height * 0.35,
-        backgroundColor: '#e0e0e0',
-    },
-    map: {
+    scroll: {
         flex: 1,
     },
-    markerContainer: {
-        backgroundColor: '#DC2626',
-        padding: 8,
-        borderRadius: 20,
-        borderWidth: 3,
-        borderColor: '#fff',
+    // Location Hero (replaces map)
+    locationHero: {
+        overflow: 'hidden',
     },
+    locationHeroGradient: {
+        paddingTop: Platform.OS === 'ios' ? 60 : 40,
+        paddingBottom: Spacing.xxl,
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: height * 0.32,
+    },
+    heroDecor1: {
+        position: 'absolute',
+        width: 180,
+        height: 180,
+        borderRadius: 90,
+        backgroundColor: 'rgba(255, 107, 107, 0.06)',
+        top: -40,
+        right: -40,
+    },
+    heroDecor2: {
+        position: 'absolute',
+        width: 120,
+        height: 120,
+        borderRadius: 60,
+        backgroundColor: 'rgba(167, 139, 250, 0.04)',
+        bottom: 10,
+        left: -30,
+    },
+    markerWrapper: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: Spacing.lg,
+    },
+    markerPulse: {
+        position: 'absolute',
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: Colors.primary,
+    },
+    markerIcon: {
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...Shadows.glow,
+    },
+    heroTitle: {
+        fontSize: Typography.h4,
+        fontWeight: Typography.fontBold,
+        color: Colors.text,
+        marginBottom: Spacing.md,
+    },
+    coordsRow: {
+        marginBottom: Spacing.md,
+    },
+    coordBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Colors.glass,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.sm,
+        borderRadius: BorderRadius.full,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        gap: Spacing.xs,
+    },
+    coordText: {
+        fontSize: Typography.bodySmall,
+        color: Colors.textSecondary,
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    },
+    openMapsHeroBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Colors.secondaryMuted,
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: Spacing.sm,
+        borderRadius: BorderRadius.full,
+        gap: Spacing.xs,
+        borderWidth: 1,
+        borderColor: 'rgba(78, 205, 196, 0.25)',
+    },
+    openMapsHeroBtnText: {
+        fontSize: Typography.bodySmall,
+        color: Colors.secondary,
+        fontWeight: Typography.fontSemiBold,
+    },
+    // Details Card
     detailsCard: {
-        backgroundColor: '#fff',
-        borderTopLeftRadius: 25,
-        borderTopRightRadius: 25,
+        backgroundColor: Colors.bgElevated,
+        borderTopLeftRadius: BorderRadius.xxl,
+        borderTopRightRadius: BorderRadius.xxl,
         marginTop: -20,
-        padding: 25,
-        minHeight: height * 0.55,
+        padding: Spacing.xl,
+        paddingBottom: Spacing.massive,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        borderColor: Colors.border,
     },
     severityContainer: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: Spacing.xl,
     },
     severityBadge: {
-        paddingHorizontal: 15,
-        paddingVertical: 8,
-        borderRadius: 20,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: Spacing.sm,
+        borderRadius: BorderRadius.full,
+        gap: Spacing.xs,
     },
     severityText: {
-        color: '#fff',
-        fontWeight: 'bold',
-        fontSize: 12,
+        color: Colors.white,
+        fontWeight: Typography.fontBold,
+        fontSize: Typography.caption,
+        letterSpacing: 0.5,
+    },
+    accidentIdBadge: {
+        backgroundColor: Colors.glass,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.xs,
+        borderRadius: BorderRadius.full,
+        borderWidth: 1,
+        borderColor: Colors.border,
     },
     accidentId: {
-        fontSize: 14,
-        color: '#666',
+        fontSize: Typography.bodySmall,
+        color: Colors.textMuted,
+        fontWeight: Typography.fontMedium,
+    },
+    infoCard: {
+        backgroundColor: Colors.bgCard,
+        borderRadius: BorderRadius.lg,
+        padding: Spacing.lg,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
+        marginBottom: Spacing.xl,
     },
     infoRow: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        marginBottom: 20,
-        paddingBottom: 15,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f0f0f0',
+        paddingVertical: Spacing.md,
+    },
+    infoSeparator: {
+        height: 1,
+        backgroundColor: Colors.border,
+        marginHorizontal: Spacing.xs,
+    },
+    infoIconBg: {
+        width: 40,
+        height: 40,
+        borderRadius: BorderRadius.md,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     infoContent: {
         flex: 1,
-        marginLeft: 15,
+        marginLeft: Spacing.md,
     },
     infoLabel: {
-        fontSize: 12,
-        color: '#999',
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
         marginBottom: 4,
+        fontWeight: Typography.fontMedium,
     },
     infoValue: {
-        fontSize: 15,
-        color: '#333',
-        fontWeight: '500',
+        fontSize: Typography.body,
+        color: Colors.text,
+        fontWeight: Typography.fontMedium,
+        lineHeight: 20,
     },
     actionContainer: {
         flexDirection: 'row',
-        gap: 12,
-        marginTop: 10,
+        gap: Spacing.md,
     },
     rejectButton: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 15,
-        borderRadius: 12,
-        borderWidth: 2,
-        borderColor: '#DC2626',
-        gap: 8,
+        paddingVertical: Spacing.lg,
+        borderRadius: BorderRadius.md,
+        borderWidth: 1.5,
+        borderColor: Colors.error,
+        backgroundColor: Colors.errorBg,
+        gap: Spacing.sm,
     },
     rejectButtonText: {
-        color: '#DC2626',
-        fontSize: 16,
-        fontWeight: '600',
+        color: Colors.error,
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
     },
     acceptButton: {
         flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 15,
-        borderRadius: 12,
-        backgroundColor: '#22C55E',
-        gap: 8,
-    },
-    acceptButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: '600',
+        borderRadius: BorderRadius.md,
+        overflow: 'hidden',
     },
     navigateButton: {
         flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 15,
-        borderRadius: 12,
-        backgroundColor: '#3B82F6',
-        gap: 8,
-    },
-    navigateButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: '600',
+        borderRadius: BorderRadius.md,
+        overflow: 'hidden',
     },
     completeButton: {
         flex: 1,
+        borderRadius: BorderRadius.md,
+        overflow: 'hidden',
+    },
+    gradientBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 15,
-        borderRadius: 12,
-        backgroundColor: '#22C55E',
-        gap: 8,
+        paddingVertical: Spacing.lg,
+        gap: Spacing.sm,
     },
-    completeButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: '600',
+    gradientBtnText: {
+        color: Colors.white,
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
     },
     disabledButton: {
         opacity: 0.7,
@@ -455,15 +652,17 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 15,
-        borderRadius: 12,
-        backgroundColor: '#F0FDF4',
-        gap: 8,
+        paddingVertical: Spacing.lg,
+        borderRadius: BorderRadius.md,
+        backgroundColor: Colors.successBg,
+        borderWidth: 1,
+        borderColor: 'rgba(52, 211, 153, 0.3)',
+        gap: Spacing.sm,
     },
     completedText: {
-        color: '#22C55E',
-        fontSize: 16,
-        fontWeight: '600',
+        color: Colors.success,
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
     },
 });
 

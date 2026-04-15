@@ -8,12 +8,15 @@ import {
     Linking,
     ActivityIndicator,
     RefreshControl,
+    StatusBar,
+    Platform,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-// Using native fetch instead of axios
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../context/ApiContext';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
 const HospitalsScreen = () => {
     const { token } = useAuth();
@@ -64,62 +67,79 @@ const HospitalsScreen = () => {
         Linking.openURL(url);
     };
 
-    const renderHospital = ({ item }) => (
+    const renderHospital = ({ item, index }) => (
         <View style={styles.hospitalCard}>
-            <View style={styles.hospitalHeader}>
-                <View style={styles.hospitalIcon}>
-                    <Ionicons name="medical" size={24} color="#DC2626" />
+            {/* Side accent */}
+            <View style={[styles.sideAccent, { backgroundColor: item.emergency_available ? Colors.success : Colors.secondary }]} />
+
+            <View style={styles.hospitalContent}>
+                <View style={styles.hospitalHeader}>
+                    <View style={styles.hospitalIcon}>
+                        <LinearGradient colors={Gradients.primary} style={styles.hospitalIconGradient}>
+                            <Ionicons name="medical" size={22} color={Colors.white} />
+                        </LinearGradient>
+                    </View>
+                    <View style={styles.hospitalInfo}>
+                        <Text style={styles.hospitalName}>{item.name}</Text>
+                        <Text style={styles.hospitalAddress} numberOfLines={2}>
+                            {item.address}
+                        </Text>
+                        <View style={styles.distanceBadge}>
+                            <Ionicons name="navigate-outline" size={14} color={Colors.secondary} />
+                            <Text style={styles.distanceText}>{item.distance_km} km away</Text>
+                        </View>
+                    </View>
                 </View>
-                <View style={styles.hospitalInfo}>
-                    <Text style={styles.hospitalName}>{item.name}</Text>
-                    <Text style={styles.hospitalAddress} numberOfLines={2}>
-                        {item.address}
-                    </Text>
-                    <View style={styles.distanceBadge}>
-                        <Ionicons name="navigate-outline" size={14} color="#666" />
-                        <Text style={styles.distanceText}>{item.distance_km} km away</Text>
-                    </View>
+
+                {/* Facilities */}
+                <View style={styles.facilitiesContainer}>
+                    {item.has_trauma_center && (
+                        <View style={styles.facilityBadge}>
+                            <Ionicons name="fitness" size={12} color={Colors.accent} />
+                            <Text style={styles.facilityText}>Trauma Center</Text>
+                        </View>
+                    )}
+                    {item.has_icu && (
+                        <View style={styles.facilityBadge}>
+                            <Ionicons name="pulse" size={12} color={Colors.info} />
+                            <Text style={styles.facilityText}>ICU</Text>
+                        </View>
+                    )}
+                    {item.emergency_available && (
+                        <View style={[styles.facilityBadge, styles.emergencyBadge]}>
+                            <Ionicons name="flash" size={12} color={Colors.success} />
+                            <Text style={[styles.facilityText, styles.emergencyText]}>24/7 Emergency</Text>
+                        </View>
+                    )}
                 </View>
-            </View>
 
-            {/* Facilities */}
-            <View style={styles.facilitiesContainer}>
-                {item.has_trauma_center && (
-                    <View style={styles.facilityBadge}>
-                        <Text style={styles.facilityText}>Trauma Center</Text>
-                    </View>
-                )}
-                {item.has_icu && (
-                    <View style={styles.facilityBadge}>
-                        <Text style={styles.facilityText}>ICU</Text>
-                    </View>
-                )}
-                {item.emergency_available && (
-                    <View style={[styles.facilityBadge, styles.emergencyBadge]}>
-                        <Text style={[styles.facilityText, styles.emergencyText]}>24/7 Emergency</Text>
-                    </View>
-                )}
-            </View>
+                {/* Actions */}
+                <View style={styles.actionsContainer}>
+                    <TouchableOpacity
+                        style={styles.callButton}
+                        onPress={() => callHospital(item.emergency_phone || item.phone)}
+                        activeOpacity={0.8}
+                    >
+                        <Ionicons name="call" size={18} color={Colors.primary} />
+                        <Text style={styles.callButtonText}>Call</Text>
+                    </TouchableOpacity>
 
-            {/* Actions */}
-            <View style={styles.actionsContainer}>
-                <TouchableOpacity
-                    style={styles.actionButton}
-                    onPress={() => callHospital(item.emergency_phone || item.phone)}
-                >
-                    <Ionicons name="call" size={20} color="#DC2626" />
-                    <Text style={styles.actionButtonText}>Call</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.actionButton, styles.navigationButton]}
-                    onPress={() => openMaps(item)}
-                >
-                    <Ionicons name="navigate" size={20} color="#fff" />
-                    <Text style={[styles.actionButtonText, styles.navigationButtonText]}>
-                        Navigate
-                    </Text>
-                </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.navigationButton}
+                        onPress={() => openMaps(item)}
+                        activeOpacity={0.85}
+                    >
+                        <LinearGradient
+                            colors={Gradients.primary}
+                            style={styles.navBtnGradient}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                        >
+                            <Ionicons name="navigate" size={18} color={Colors.white} />
+                            <Text style={styles.navigationButtonText}>Navigate</Text>
+                        </LinearGradient>
+                    </TouchableOpacity>
+                </View>
             </View>
         </View>
     );
@@ -127,7 +147,11 @@ const HospitalsScreen = () => {
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color="#DC2626" />
+                <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+                <View style={styles.loadingIconBg}>
+                    <Ionicons name="medical" size={32} color={Colors.primary} />
+                </View>
+                <ActivityIndicator size="large" color={Colors.primary} style={{ marginTop: Spacing.lg }} />
                 <Text style={styles.loadingText}>Finding nearby hospitals...</Text>
             </View>
         );
@@ -135,24 +159,37 @@ const HospitalsScreen = () => {
 
     return (
         <View style={styles.container}>
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
             <FlatList
                 data={hospitals}
                 renderItem={renderHospital}
                 keyExtractor={(item) => item.id.toString()}
                 contentContainerStyle={styles.listContent}
                 refreshControl={
-                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        tintColor={Colors.primary}
+                        colors={[Colors.primary]}
+                        progressBackgroundColor={Colors.bgCard}
+                    />
                 }
                 ListEmptyComponent={
                     <View style={styles.emptyContainer}>
-                        <Ionicons name="medical-outline" size={60} color="#ccc" />
-                        <Text style={styles.emptyText}>No hospitals found nearby</Text>
+                        <View style={styles.emptyIconBg}>
+                            <Ionicons name="medical-outline" size={40} color={Colors.textMuted} />
+                        </View>
+                        <Text style={styles.emptyTitle}>No Hospitals Found</Text>
+                        <Text style={styles.emptyDesc}>No hospitals found near your location</Text>
                     </View>
                 }
                 ListHeaderComponent={
-                    <Text style={styles.headerText}>
-                        Showing {hospitals.length} nearby hospitals
-                    </Text>
+                    <View style={styles.headerRow}>
+                        <Ionicons name="location" size={16} color={Colors.secondary} />
+                        <Text style={styles.headerText}>
+                            Showing {hospitals.length} nearby hospitals
+                        </Text>
+                    </View>
                 }
             />
         </View>
@@ -162,133 +199,197 @@ const HospitalsScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: Colors.bg,
     },
     loadingContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: '#f5f5f5',
+        backgroundColor: Colors.bg,
+    },
+    loadingIconBg: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        backgroundColor: Colors.primaryMuted,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     loadingText: {
-        marginTop: 15,
-        fontSize: 16,
-        color: '#666',
+        marginTop: Spacing.md,
+        fontSize: Typography.body,
+        color: Colors.textSecondary,
     },
     listContent: {
-        padding: 20,
+        padding: Spacing.xl,
+        paddingTop: Spacing.lg,
+        paddingBottom: Spacing.huge,
+    },
+    headerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.xs,
+        marginBottom: Spacing.lg,
+        backgroundColor: Colors.glass,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.sm,
+        borderRadius: BorderRadius.full,
+        alignSelf: 'flex-start',
     },
     headerText: {
-        fontSize: 14,
-        color: '#666',
-        marginBottom: 15,
+        fontSize: Typography.bodySmall,
+        color: Colors.textSecondary,
+        fontWeight: Typography.fontMedium,
     },
     hospitalCard: {
-        backgroundColor: '#fff',
-        borderRadius: 16,
-        padding: 20,
-        marginBottom: 15,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        flexDirection: 'row',
+        backgroundColor: Colors.bgCard,
+        borderRadius: BorderRadius.lg,
+        marginBottom: Spacing.md,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
+    },
+    sideAccent: {
+        width: 4,
+    },
+    hospitalContent: {
+        flex: 1,
+        padding: Spacing.lg,
     },
     hospitalHeader: {
         flexDirection: 'row',
-        marginBottom: 15,
+        marginBottom: Spacing.md,
     },
     hospitalIcon: {
-        width: 50,
-        height: 50,
-        borderRadius: 12,
-        backgroundColor: '#FEF2F2',
+        marginRight: Spacing.md,
+    },
+    hospitalIconGradient: {
+        width: 48,
+        height: 48,
+        borderRadius: BorderRadius.md,
         justifyContent: 'center',
         alignItems: 'center',
     },
     hospitalInfo: {
         flex: 1,
-        marginLeft: 15,
     },
     hospitalName: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#333',
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
+        color: Colors.text,
         marginBottom: 4,
     },
     hospitalAddress: {
-        fontSize: 13,
-        color: '#666',
+        fontSize: Typography.bodySmall,
+        color: Colors.textSecondary,
         lineHeight: 18,
     },
     distanceBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 6,
+        marginTop: Spacing.xs,
         gap: 4,
     },
     distanceText: {
-        fontSize: 12,
-        color: '#666',
+        fontSize: Typography.caption,
+        color: Colors.secondary,
+        fontWeight: Typography.fontMedium,
     },
     facilitiesContainer: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
-        marginBottom: 15,
+        gap: Spacing.sm,
+        marginBottom: Spacing.md,
     },
     facilityBadge: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 6,
-        backgroundColor: '#f0f0f0',
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.sm,
+        paddingVertical: Spacing.xs,
+        borderRadius: BorderRadius.sm,
+        backgroundColor: Colors.glass,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        gap: 4,
     },
     facilityText: {
-        fontSize: 11,
-        color: '#666',
-        fontWeight: '500',
+        fontSize: Typography.tiny,
+        color: Colors.textSecondary,
+        fontWeight: Typography.fontMedium,
     },
     emergencyBadge: {
-        backgroundColor: '#FEF2F2',
+        backgroundColor: Colors.successBg,
+        borderColor: 'rgba(52, 211, 153, 0.2)',
     },
     emergencyText: {
-        color: '#DC2626',
+        color: Colors.success,
     },
     actionsContainer: {
         flexDirection: 'row',
-        gap: 12,
+        gap: Spacing.md,
     },
-    actionButton: {
+    callButton: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 12,
-        borderRadius: 10,
-        borderWidth: 2,
-        borderColor: '#DC2626',
-        gap: 8,
+        paddingVertical: Spacing.md,
+        borderRadius: BorderRadius.md,
+        borderWidth: 1.5,
+        borderColor: Colors.primary,
+        backgroundColor: Colors.primaryMuted,
+        gap: Spacing.sm,
     },
-    actionButtonText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#DC2626',
+    callButtonText: {
+        fontSize: Typography.body,
+        fontWeight: Typography.fontSemiBold,
+        color: Colors.primary,
     },
     navigationButton: {
-        backgroundColor: '#DC2626',
-        borderColor: '#DC2626',
+        flex: 1,
+        borderRadius: BorderRadius.md,
+        overflow: 'hidden',
+    },
+    navBtnGradient: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: Spacing.md,
+        gap: Spacing.sm,
     },
     navigationButtonText: {
-        color: '#fff',
+        color: Colors.white,
+        fontSize: Typography.body,
+        fontWeight: Typography.fontSemiBold,
     },
     emptyContainer: {
         alignItems: 'center',
-        padding: 40,
+        padding: Spacing.xxxl,
+        backgroundColor: Colors.bgCard,
+        borderRadius: BorderRadius.lg,
+        borderWidth: 1,
+        borderColor: Colors.border,
     },
-    emptyText: {
-        fontSize: 16,
-        color: '#999',
-        marginTop: 15,
+    emptyIconBg: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        backgroundColor: Colors.glass,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: Spacing.lg,
+    },
+    emptyTitle: {
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
+        color: Colors.text,
+        marginBottom: Spacing.xs,
+    },
+    emptyDesc: {
+        fontSize: Typography.body,
+        color: Colors.textMuted,
+        textAlign: 'center',
     },
 });
 

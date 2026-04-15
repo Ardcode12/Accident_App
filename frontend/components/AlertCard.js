@@ -9,38 +9,38 @@ const AlertCard = ({ accident, onPress }) => {
         switch (severity) {
             case 'critical':
                 return {
-                    color: Colors.severityCritical,
+                    color: Colors.error,
                     bg: Colors.errorBg,
                     icon: 'alert-circle',
-                    label: 'Critical'
+                    label: 'Critical',
                 };
             case 'high':
                 return {
-                    color: Colors.severityHigh,
-                    bg: '#FFF7ED',
+                    color: '#FB923C',
+                    bg: 'rgba(251, 146, 60, 0.12)',
                     icon: 'warning',
-                    label: 'High'
+                    label: 'High',
                 };
             case 'medium':
                 return {
-                    color: Colors.severityMedium,
+                    color: Colors.warning,
                     bg: Colors.warningBg,
                     icon: 'information-circle',
-                    label: 'Medium'
+                    label: 'Medium',
                 };
             case 'low':
                 return {
-                    color: Colors.severityLow,
+                    color: Colors.success,
                     bg: Colors.successBg,
                     icon: 'checkmark-circle',
-                    label: 'Low'
+                    label: 'Low',
                 };
             default:
                 return {
-                    color: Colors.gray500,
-                    bg: Colors.gray100,
+                    color: Colors.textMuted,
+                    bg: Colors.glass,
                     icon: 'help-circle',
-                    label: 'Unknown'
+                    label: 'Unknown',
                 };
         }
     };
@@ -52,15 +52,15 @@ const AlertCard = ({ accident, onPress }) => {
                     color: Colors.success,
                     bg: Colors.successBg,
                     icon: 'checkmark-done',
-                    label: 'Completed'
+                    label: 'Completed',
                 };
             case 'accepted':
             case 'in_progress':
                 return {
                     color: Colors.secondary,
-                    bg: Colors.infoBg,
+                    bg: Colors.secondaryMuted,
                     icon: 'car',
-                    label: 'In Progress'
+                    label: 'In Progress',
                 };
             case 'pending':
             case 'alerted':
@@ -68,21 +68,21 @@ const AlertCard = ({ accident, onPress }) => {
                     color: Colors.warning,
                     bg: Colors.warningBg,
                     icon: 'time',
-                    label: 'Pending'
+                    label: 'Pending',
                 };
             case 'cancelled':
                 return {
-                    color: Colors.gray500,
-                    bg: Colors.gray100,
+                    color: Colors.textMuted,
+                    bg: Colors.glass,
                     icon: 'close-circle',
-                    label: 'Cancelled'
+                    label: 'Cancelled',
                 };
             default:
                 return {
-                    color: Colors.gray500,
-                    bg: Colors.gray100,
+                    color: Colors.textMuted,
+                    bg: Colors.glass,
                     icon: 'help-circle',
-                    label: 'Unknown'
+                    label: 'Unknown',
                 };
         }
     };
@@ -95,46 +95,31 @@ const AlertCard = ({ accident, onPress }) => {
         const diffHours = Math.floor(diffMs / 3600000);
         const diffDays = Math.floor(diffMs / 86400000);
 
-        if (diffMins < 60) {
-            return `${diffMins}m ago`;
-        } else if (diffHours < 24) {
-            return `${diffHours}h ago`;
-        } else if (diffDays < 7) {
-            return `${diffDays}d ago`;
-        }
+        if (diffMins < 60) return `${diffMins}m ago`;
+        if (diffHours < 24) return `${diffHours}h ago`;
+        if (diffDays < 7) return `${diffDays}d ago`;
 
-        return date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-        });
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     };
 
     const severityConfig = getSeverityConfig(accident.severity);
     const statusConfig = getStatusConfig(accident.status);
 
     return (
-        <TouchableOpacity
-            style={styles.card}
-            onPress={onPress}
-            activeOpacity={0.7}
-        >
-            {/* Severity Indicator Bar */}
-            <View style={[styles.severityBar, { backgroundColor: severityConfig.color }]} />
+        <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.8}>
+            {/* Side accent */}
+            <View style={[styles.sideAccent, { backgroundColor: severityConfig.color }]} />
 
             <View style={styles.cardContent}>
-                {/* Header Row */}
+                {/* Header */}
                 <View style={styles.header}>
-                    <View style={styles.titleSection}>
-                        <View style={[styles.severityIconContainer, { backgroundColor: severityConfig.bg }]}>
-                            <Ionicons
-                                name={severityConfig.icon}
-                                size={20}
-                                color={severityConfig.color}
-                            />
+                    <View style={styles.titleRow}>
+                        <View style={[styles.severityIcon, { backgroundColor: severityConfig.bg }]}>
+                            <Ionicons name={severityConfig.icon} size={18} color={severityConfig.color} />
                         </View>
-                        <View>
+                        <View style={styles.titleInfo}>
                             <Text style={styles.title}>Emergency #{accident.id}</Text>
-                            <View style={styles.severityLabelRow}>
+                            <View style={styles.severityRow}>
                                 <View style={[styles.severityDot, { backgroundColor: severityConfig.color }]} />
                                 <Text style={[styles.severityLabel, { color: severityConfig.color }]}>
                                     {severityConfig.label} Priority
@@ -145,17 +130,13 @@ const AlertCard = ({ accident, onPress }) => {
 
                     <View style={[styles.statusBadge, { backgroundColor: statusConfig.bg }]}>
                         <Ionicons name={statusConfig.icon} size={12} color={statusConfig.color} />
-                        <Text style={[styles.statusText, { color: statusConfig.color }]}>
-                            {statusConfig.label}
-                        </Text>
+                        <Text style={[styles.statusText, { color: statusConfig.color }]}>{statusConfig.label}</Text>
                     </View>
                 </View>
 
                 {/* Location */}
-                <View style={styles.locationRow}>
-                    <View style={styles.locationIcon}>
-                        <Ionicons name="location" size={16} color={Colors.primary} />
-                    </View>
+                <View style={styles.locationBox}>
+                    <Ionicons name="location" size={16} color={Colors.primary} style={styles.locationIcon} />
                     <Text style={styles.locationText} numberOfLines={2}>
                         {accident.location_address ||
                             `${accident.location_lat?.toFixed(4)}, ${accident.location_lng?.toFixed(4)}`}
@@ -166,27 +147,27 @@ const AlertCard = ({ accident, onPress }) => {
                 <View style={styles.footer}>
                     <View style={styles.metaRow}>
                         <View style={styles.metaItem}>
-                            <Ionicons name="time-outline" size={14} color={Colors.gray400} />
+                            <Ionicons name="time-outline" size={14} color={Colors.textMuted} />
                             <Text style={styles.metaText}>{formatDate(accident.reported_at)}</Text>
                         </View>
 
                         {accident.distance_km && (
                             <View style={styles.metaItem}>
-                                <Ionicons name="navigate" size={14} color={Colors.gray400} />
+                                <Ionicons name="navigate" size={14} color={Colors.textMuted} />
                                 <Text style={styles.metaText}>{accident.distance_km} km</Text>
                             </View>
                         )}
 
                         {accident.eta_minutes && (
                             <View style={styles.metaItem}>
-                                <Ionicons name="speedometer" size={14} color={Colors.gray400} />
+                                <Ionicons name="speedometer" size={14} color={Colors.textMuted} />
                                 <Text style={styles.metaText}>{accident.eta_minutes} min</Text>
                             </View>
                         )}
                     </View>
 
-                    <View style={styles.arrowContainer}>
-                        <Ionicons name="chevron-forward" size={20} color={Colors.gray300} />
+                    <View style={styles.arrowBtn}>
+                        <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
                     </View>
                 </View>
             </View>
@@ -197,13 +178,14 @@ const AlertCard = ({ accident, onPress }) => {
 const styles = StyleSheet.create({
     card: {
         flexDirection: 'row',
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
         borderRadius: BorderRadius.lg,
         marginBottom: Spacing.md,
         overflow: 'hidden',
-        ...Shadows.medium,
+        borderWidth: 1,
+        borderColor: Colors.border,
     },
-    severityBar: {
+    sideAccent: {
         width: 4,
     },
     cardContent: {
@@ -216,25 +198,28 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
         marginBottom: Spacing.md,
     },
-    titleSection: {
+    titleRow: {
         flexDirection: 'row',
         alignItems: 'center',
         flex: 1,
     },
-    severityIconContainer: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+    severityIcon: {
+        width: 38,
+        height: 38,
+        borderRadius: BorderRadius.md,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: Spacing.md,
     },
+    titleInfo: {
+        flex: 1,
+    },
     title: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
-        color: Colors.gray800,
+        color: Colors.text,
     },
-    severityLabelRow: {
+    severityRow: {
         flexDirection: 'row',
         alignItems: 'center',
         marginTop: 2,
@@ -243,7 +228,7 @@ const styles = StyleSheet.create({
         width: 6,
         height: 6,
         borderRadius: 3,
-        marginRight: 4,
+        marginRight: 6,
     },
     severityLabel: {
         fontSize: Typography.caption,
@@ -254,29 +239,31 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: Spacing.sm,
         paddingVertical: 4,
-        borderRadius: BorderRadius.round,
+        borderRadius: BorderRadius.full,
         gap: 4,
     },
     statusText: {
         fontSize: Typography.caption,
         fontWeight: Typography.fontSemiBold,
     },
-    locationRow: {
+    locationBox: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        backgroundColor: Colors.gray50,
-        padding: Spacing.sm,
-        borderRadius: BorderRadius.sm,
+        backgroundColor: Colors.glass,
+        padding: Spacing.md,
+        borderRadius: BorderRadius.md,
         marginBottom: Spacing.md,
+        borderWidth: 1,
+        borderColor: Colors.borderLight,
     },
     locationIcon: {
-        marginRight: Spacing.xs,
+        marginRight: Spacing.sm,
         marginTop: 2,
     },
     locationText: {
         flex: 1,
         fontSize: Typography.bodySmall,
-        color: Colors.gray600,
+        color: Colors.textSecondary,
         lineHeight: 18,
     },
     footer: {
@@ -296,13 +283,13 @@ const styles = StyleSheet.create({
     },
     metaText: {
         fontSize: Typography.caption,
-        color: Colors.gray500,
+        color: Colors.textMuted,
     },
-    arrowContainer: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: Colors.gray50,
+    arrowBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: Colors.glass,
         justifyContent: 'center',
         alignItems: 'center',
     },

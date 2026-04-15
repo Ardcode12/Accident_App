@@ -28,7 +28,7 @@
 // ─── CONFIGURATION (CHANGE THESE!) ───
 const char* WIFI_SSID     = "Arnald";     // Phone hotspot name
 const char* WIFI_PASSWORD = "........";   // Phone hotspot password
-const char* BACKEND_URL   = "http://10.61.77.35"; // Laptop IP on hotspot network
+const char* BACKEND_URL   = "http://10.217.39.35"; // Laptop IP on hotspot network
 const int   BACKEND_PORT  = 8000;
 const char* DEVICE_NAME   = "Roadside Unit 1";
 

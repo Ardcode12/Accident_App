@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -12,11 +12,14 @@ import {
     ActivityIndicator,
     Dimensions,
     StatusBar,
+    Animated,
+    Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import { Colors, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
 const { width, height } = Dimensions.get('window');
 
@@ -28,16 +31,101 @@ const LoginScreen = ({ navigation }) => {
     const [loading, setLoading] = useState(false);
     const [focusedInput, setFocusedInput] = useState(null);
 
+    // Animations
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(40)).current;
+    const scaleAnim = useRef(new Animated.Value(0.9)).current;
+    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const glowAnim = useRef(new Animated.Value(0)).current;
+    const orb1Anim = useRef(new Animated.Value(0)).current;
+    const orb2Anim = useRef(new Animated.Value(0)).current;
+    const orb3Anim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        // Main entrance
+        Animated.parallel([
+            Animated.timing(fadeAnim, {
+                toValue: 1,
+                duration: 800,
+                useNativeDriver: true,
+            }),
+            Animated.spring(slideAnim, {
+                toValue: 0,
+                friction: 8,
+                tension: 40,
+                useNativeDriver: true,
+            }),
+            Animated.spring(scaleAnim, {
+                toValue: 1,
+                friction: 8,
+                tension: 40,
+                useNativeDriver: true,
+            }),
+        ]).start();
+
+        // Pulse animation
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulseAnim, {
+                    toValue: 1.15,
+                    duration: 1500,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(pulseAnim, {
+                    toValue: 1,
+                    duration: 1500,
+                    useNativeDriver: true,
+                }),
+            ])
+        ).start();
+
+        // Glow animation
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(glowAnim, {
+                    toValue: 1,
+                    duration: 2500,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(glowAnim, {
+                    toValue: 0,
+                    duration: 2500,
+                    useNativeDriver: true,
+                }),
+            ])
+        ).start();
+
+        // Floating orbs
+        const createOrbAnimation = (anim, duration) => {
+            Animated.loop(
+                Animated.sequence([
+                    Animated.timing(anim, {
+                        toValue: 1,
+                        duration: duration,
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(anim, {
+                        toValue: 0,
+                        duration: duration,
+                        useNativeDriver: true,
+                    }),
+                ])
+            ).start();
+        };
+
+        createOrbAnimation(orb1Anim, 8000);
+        createOrbAnimation(orb2Anim, 10000);
+        createOrbAnimation(orb3Anim, 12000);
+    }, []);
+
     const handleLogin = async () => {
         if (!email || !password) {
-            Alert.alert('Error', 'Please enter both email and password');
+            Alert.alert('Error', 'Please fill in all fields');
             return;
         }
-
         setLoading(true);
         const result = await login(email, password);
         setLoading(false);
-
         if (!result.success) {
             Alert.alert('Login Failed', result.error);
         }
@@ -45,20 +133,94 @@ const LoginScreen = ({ navigation }) => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={Colors.primary} />
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-            {/* Background Gradient */}
-            <LinearGradient
-                colors={[Colors.primary, Colors.primaryDark, '#7F1D1D']}
-                style={styles.backgroundGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-            />
+            {/* Animated Background */}
+            <View style={styles.bgContainer}>
+                <LinearGradient
+                    colors={['#0F0F14', '#16161D', '#0F0F14']}
+                    style={StyleSheet.absoluteFill}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                />
 
-            {/* Decorative Elements */}
-            <View style={styles.decorCircle1} />
-            <View style={styles.decorCircle2} />
-            <View style={styles.decorCircle3} />
+                {/* Animated Orbs */}
+                <Animated.View
+                    style={[
+                        styles.orb,
+                        styles.orb1,
+                        {
+                            transform: [
+                                {
+                                    translateY: orb1Anim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0, -30],
+                                    }),
+                                },
+                                {
+                                    translateX: orb1Anim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0, 20],
+                                    }),
+                                },
+                            ],
+                            opacity: glowAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.4, 0.7],
+                            }),
+                        },
+                    ]}
+                />
+                <Animated.View
+                    style={[
+                        styles.orb,
+                        styles.orb2,
+                        {
+                            transform: [
+                                {
+                                    translateY: orb2Anim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0, 40],
+                                    }),
+                                },
+                                {
+                                    translateX: orb2Anim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0, -25],
+                                    }),
+                                },
+                            ],
+                            opacity: glowAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.3, 0.5],
+                            }),
+                        },
+                    ]}
+                />
+                <Animated.View
+                    style={[
+                        styles.orb,
+                        styles.orb3,
+                        {
+                            transform: [
+                                {
+                                    translateY: orb3Anim.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [0, -20],
+                                    }),
+                                },
+                            ],
+                            opacity: glowAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.2, 0.4],
+                            }),
+                        },
+                    ]}
+                />
+
+                {/* Grid pattern overlay */}
+                <View style={styles.gridOverlay} />
+            </View>
 
             <KeyboardAvoidingView
                 style={styles.keyboardView}
@@ -69,152 +231,212 @@ const LoginScreen = ({ navigation }) => {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Logo Section */}
-                    <View style={styles.logoContainer}>
-                        <View style={styles.logoOuter}>
-                            <View style={styles.logoInner}>
-                                <Ionicons name="medkit" size={50} color="#fff" />
-                            </View>
-                        </View>
-                        <Text style={styles.appName}>Emergency Response</Text>
-                        <Text style={styles.tagline}>Every Second Saves a Life</Text>
-
-                        {/* Pulse Animation Indicator */}
-                        <View style={styles.pulseContainer}>
-                            <View style={styles.pulseDot} />
-                            <Text style={styles.pulseText}>Ready to Respond</Text>
-                        </View>
-                    </View>
-
-                    {/* Form Card */}
-                    <View style={styles.formCard}>
-                        {/* Card Header */}
-                        <View style={styles.formHeader}>
-                            <Text style={styles.formTitle}>Welcome Back</Text>
-                            <Text style={styles.formSubtitle}>Sign in to continue</Text>
-                        </View>
-
-                        {/* Email Input */}
-                        <View style={[
-                            styles.inputWrapper,
-                            focusedInput === 'email' && styles.inputWrapperFocused
-                        ]}>
-                            <View style={styles.inputIconContainer}>
-                                <Ionicons
-                                    name="mail"
-                                    size={20}
-                                    color={focusedInput === 'email' ? Colors.primary : Colors.gray400}
+                    <Animated.View
+                        style={[
+                            styles.content,
+                            {
+                                opacity: fadeAnim,
+                                transform: [
+                                    { translateY: slideAnim },
+                                    { scale: scaleAnim },
+                                ],
+                            },
+                        ]}
+                    >
+                        {/* Logo Section */}
+                        <View style={styles.logoSection}>
+                            <View style={styles.logoWrapper}>
+                                <Animated.View
+                                    style={[
+                                        styles.logoGlow,
+                                        {
+                                            transform: [{ scale: pulseAnim }],
+                                            opacity: glowAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.3, 0.6],
+                                            }),
+                                        },
+                                    ]}
                                 />
+                                <LinearGradient
+                                    colors={Gradients.primary}
+                                    style={styles.logoContainer}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 1 }}
+                                >
+                                    <Ionicons name="pulse" size={32} color={Colors.white} />
+                                </LinearGradient>
                             </View>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Email Address"
-                                placeholderTextColor={Colors.gray400}
-                                value={email}
-                                onChangeText={setEmail}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                                onFocus={() => setFocusedInput('email')}
-                                onBlur={() => setFocusedInput(null)}
-                            />
+
+                            <Text style={styles.brandName}>EmergencyLink</Text>
+                            <Text style={styles.tagline}>Rapid Response Network</Text>
+
+                            {/* Status Badge */}
+                            <View style={styles.statusBadge}>
+                                <View style={styles.statusDotWrapper}>
+                                    <Animated.View
+                                        style={[
+                                            styles.statusPulse,
+                                            {
+                                                transform: [{ scale: pulseAnim }],
+                                                opacity: glowAnim.interpolate({
+                                                    inputRange: [0, 1],
+                                                    outputRange: [0.5, 0],
+                                                }),
+                                            },
+                                        ]}
+                                    />
+                                    <View style={styles.statusDot} />
+                                </View>
+                                <Text style={styles.statusText}>System Active</Text>
+                            </View>
                         </View>
 
-                        {/* Password Input */}
-                        <View style={[
-                            styles.inputWrapper,
-                            focusedInput === 'password' && styles.inputWrapperFocused
-                        ]}>
-                            <View style={styles.inputIconContainer}>
-                                <Ionicons
-                                    name="lock-closed"
-                                    size={20}
-                                    color={focusedInput === 'password' ? Colors.primary : Colors.gray400}
-                                />
-                            </View>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Password"
-                                placeholderTextColor={Colors.gray400}
-                                value={password}
-                                onChangeText={setPassword}
-                                secureTextEntry={!showPassword}
-                                onFocus={() => setFocusedInput('password')}
-                                onBlur={() => setFocusedInput(null)}
-                            />
-                            <TouchableOpacity
-                                onPress={() => setShowPassword(!showPassword)}
-                                style={styles.eyeButton}
+                        {/* Form Card */}
+                        <View style={styles.formCard}>
+                            <LinearGradient
+                                colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.02)']}
+                                style={styles.formGradient}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 0, y: 1 }}
                             >
-                                <Ionicons
-                                    name={showPassword ? 'eye-off' : 'eye'}
-                                    size={20}
-                                    color={Colors.gray400}
-                                />
+                                <View style={styles.formHeader}>
+                                    <Text style={styles.formTitle}>Welcome back</Text>
+                                    <Text style={styles.formSubtitle}>Sign in to your account</Text>
+                                </View>
+
+                                {/* Email Field */}
+                                <View style={styles.fieldContainer}>
+                                    <Text style={styles.fieldLabel}>Email</Text>
+                                    <View
+                                        style={[
+                                            styles.inputContainer,
+                                            focusedInput === 'email' && styles.inputFocused,
+                                        ]}
+                                    >
+                                        <Ionicons
+                                            name="mail-outline"
+                                            size={20}
+                                            color={focusedInput === 'email' ? Colors.primary : Colors.textMuted}
+                                            style={styles.inputIcon}
+                                        />
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="Enter your email"
+                                            placeholderTextColor={Colors.textMuted}
+                                            value={email}
+                                            onChangeText={setEmail}
+                                            keyboardType="email-address"
+                                            autoCapitalize="none"
+                                            onFocus={() => setFocusedInput('email')}
+                                            onBlur={() => setFocusedInput(null)}
+                                        />
+                                    </View>
+                                </View>
+
+                                {/* Password Field */}
+                                <View style={styles.fieldContainer}>
+                                    <Text style={styles.fieldLabel}>Password</Text>
+                                    <View
+                                        style={[
+                                            styles.inputContainer,
+                                            focusedInput === 'password' && styles.inputFocused,
+                                        ]}
+                                    >
+                                        <Ionicons
+                                            name="lock-closed-outline"
+                                            size={20}
+                                            color={focusedInput === 'password' ? Colors.primary : Colors.textMuted}
+                                            style={styles.inputIcon}
+                                        />
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="Enter your password"
+                                            placeholderTextColor={Colors.textMuted}
+                                            value={password}
+                                            onChangeText={setPassword}
+                                            secureTextEntry={!showPassword}
+                                            onFocus={() => setFocusedInput('password')}
+                                            onBlur={() => setFocusedInput(null)}
+                                        />
+                                        <TouchableOpacity
+                                            onPress={() => setShowPassword(!showPassword)}
+                                            style={styles.eyeButton}
+                                        >
+                                            <Ionicons
+                                                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                                                size={20}
+                                                color={Colors.textMuted}
+                                            />
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+
+                                {/* Forgot Password */}
+                                <TouchableOpacity style={styles.forgotBtn}>
+                                    <Text style={styles.forgotText}>Forgot password?</Text>
+                                </TouchableOpacity>
+
+                                {/* Login Button */}
+                                <TouchableOpacity
+                                    style={styles.loginBtn}
+                                    onPress={handleLogin}
+                                    disabled={loading}
+                                    activeOpacity={0.85}
+                                >
+                                    <LinearGradient
+                                        colors={loading ? ['#3D3D52', '#2D2D3D'] : Gradients.primary}
+                                        style={styles.loginBtnGradient}
+                                        start={{ x: 0, y: 0 }}
+                                        end={{ x: 1, y: 0 }}
+                                    >
+                                        {loading ? (
+                                            <ActivityIndicator color={Colors.white} size="small" />
+                                        ) : (
+                                            <>
+                                                <Text style={styles.loginBtnText}>Sign In</Text>
+                                                <Ionicons name="arrow-forward" size={20} color={Colors.white} />
+                                            </>
+                                        )}
+                                    </LinearGradient>
+                                </TouchableOpacity>
+
+                                {/* Divider */}
+                                <View style={styles.divider}>
+                                    <View style={styles.dividerLine} />
+                                    <Text style={styles.dividerText}>or continue with</Text>
+                                    <View style={styles.dividerLine} />
+                                </View>
+
+                                {/* Social Buttons */}
+                                <View style={styles.socialRow}>
+                                    <TouchableOpacity style={styles.socialBtn}>
+                                        <Ionicons name="logo-google" size={22} color={Colors.text} />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.socialBtn}>
+                                        <Ionicons name="logo-apple" size={22} color={Colors.text} />
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.socialBtn}>
+                                        <Ionicons name="finger-print" size={22} color={Colors.text} />
+                                    </TouchableOpacity>
+                                </View>
+                            </LinearGradient>
+                        </View>
+
+                        {/* Register Link */}
+                        <View style={styles.registerSection}>
+                            <Text style={styles.registerText}>Don't have an account? </Text>
+                            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+                                <Text style={styles.registerLink}>Create Account</Text>
                             </TouchableOpacity>
                         </View>
 
-                        {/* Login Button */}
-                        <TouchableOpacity
-                            style={[styles.loginButton, loading && styles.loginButtonDisabled]}
-                            onPress={handleLogin}
-                            disabled={loading}
-                            activeOpacity={0.8}
-                        >
-                            <LinearGradient
-                                colors={loading ? [Colors.gray400, Colors.gray500] : [Colors.primary, Colors.primaryDark]}
-                                style={styles.loginButtonGradient}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                            >
-                                {loading ? (
-                                    <ActivityIndicator color="#fff" size="small" />
-                                ) : (
-                                    <>
-                                        <Text style={styles.loginButtonText}>Sign In</Text>
-                                        <Ionicons name="arrow-forward" size={20} color="#fff" style={styles.loginButtonIcon} />
-                                    </>
-                                )}
-                            </LinearGradient>
-                        </TouchableOpacity>
-
-                        {/* Divider */}
-                        <View style={styles.divider}>
-                            <View style={styles.dividerLine} />
-                            <Text style={styles.dividerText}>or</Text>
-                            <View style={styles.dividerLine} />
+                        {/* Security Badge */}
+                        <View style={styles.securityBadge}>
+                            <Ionicons name="shield-checkmark" size={14} color={Colors.accent} />
+                            <Text style={styles.securityText}>256-bit SSL Encrypted</Text>
                         </View>
-
-                        {/* Register Button */}
-                        <TouchableOpacity
-                            style={styles.registerButton}
-                            onPress={() => navigation.navigate('Register')}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={styles.registerButtonText}>Create New Account</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* Footer */}
-                    <View style={styles.footer}>
-                        <View style={styles.footerIconRow}>
-                            <View style={styles.footerIcon}>
-                                <Ionicons name="medkit-outline" size={20} color="rgba(255,255,255,0.7)" />
-                            </View>
-                            <View style={styles.footerIcon}>
-                                <Ionicons name="car-outline" size={20} color="rgba(255,255,255,0.7)" />
-                            </View>
-                            <View style={styles.footerIcon}>
-                                <Ionicons name="people-outline" size={20} color="rgba(255,255,255,0.7)" />
-                            </View>
-                        </View>
-                        <Text style={styles.footerText}>
-                            Join our network of life-savers
-                        </Text>
-                        <Text style={styles.footerSubtext}>
-                            Ambulance Drivers • Volunteer Responders
-                        </Text>
-                    </View>
+                    </Animated.View>
                 </ScrollView>
             </KeyboardAvoidingView>
         </View>
@@ -224,110 +446,137 @@ const LoginScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: Colors.bg,
+    },
+    bgContainer: {
+        ...StyleSheet.absoluteFillObject,
+    },
+    orb: {
+        position: 'absolute',
+        borderRadius: 999,
+    },
+    orb1: {
+        width: 300,
+        height: 300,
         backgroundColor: Colors.primary,
+        top: -80,
+        right: -80,
+        opacity: 0.25,
     },
-    backgroundGradient: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        top: 0,
-        bottom: 0,
+    orb2: {
+        width: 250,
+        height: 250,
+        backgroundColor: Colors.accent,
+        bottom: height * 0.25,
+        left: -100,
+        opacity: 0.2,
     },
-    decorCircle1: {
-        position: 'absolute',
-        width: width * 0.8,
-        height: width * 0.8,
-        borderRadius: width * 0.4,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        top: -width * 0.3,
-        right: -width * 0.2,
+    orb3: {
+        width: 180,
+        height: 180,
+        backgroundColor: Colors.secondary,
+        bottom: -60,
+        right: -40,
+        opacity: 0.15,
     },
-    decorCircle2: {
-        position: 'absolute',
-        width: width * 0.6,
-        height: width * 0.6,
-        borderRadius: width * 0.3,
-        backgroundColor: 'rgba(255, 255, 255, 0.03)',
-        bottom: -width * 0.2,
-        left: -width * 0.2,
-    },
-    decorCircle3: {
-        position: 'absolute',
-        width: 120,
-        height: 120,
-        borderRadius: 60,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        top: height * 0.15,
-        left: -40,
+    gridOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        opacity: 0.03,
     },
     keyboardView: {
         flex: 1,
     },
     scrollContent: {
         flexGrow: 1,
-        justifyContent: 'center',
         paddingHorizontal: Spacing.xl,
-        paddingVertical: Spacing.xxxl,
+        paddingTop: Platform.OS === 'ios' ? 80 : 60,
+        paddingBottom: Spacing.huge,
+        justifyContent: 'center',
     },
-    logoContainer: {
+    content: {
+        width: '100%',
+    },
+    logoSection: {
         alignItems: 'center',
         marginBottom: Spacing.xxxl,
     },
-    logoOuter: {
-        width: 110,
-        height: 110,
-        borderRadius: 55,
-        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-        justifyContent: 'center',
-        alignItems: 'center',
+    logoWrapper: {
+        position: 'relative',
         marginBottom: Spacing.lg,
     },
-    logoInner: {
-        width: 85,
-        height: 85,
-        borderRadius: 42.5,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    logoGlow: {
+        position: 'absolute',
+        width: 90,
+        height: 90,
+        borderRadius: 30,
+        backgroundColor: Colors.primary,
+        top: -13,
+        left: -13,
+    },
+    logoContainer: {
+        width: 64,
+        height: 64,
+        borderRadius: 20,
         justifyContent: 'center',
         alignItems: 'center',
+        ...Shadows.lg,
     },
-    appName: {
-        fontSize: Typography.h3,
+    brandName: {
+        fontSize: Typography.h2,
         fontWeight: Typography.fontBold,
-        color: Colors.white,
-        marginBottom: Spacing.xs,
+        color: Colors.text,
         letterSpacing: 0.5,
     },
     tagline: {
         fontSize: Typography.body,
-        color: 'rgba(255, 255, 255, 0.85)',
-        letterSpacing: 0.3,
+        color: Colors.textSecondary,
+        marginTop: Spacing.xs,
     },
-    pulseContainer: {
+    statusBadge: {
         flexDirection: 'row',
         alignItems: 'center',
         marginTop: Spacing.lg,
-        backgroundColor: 'rgba(255, 255, 255, 0.15)',
+        backgroundColor: Colors.glass,
         paddingHorizontal: Spacing.md,
-        paddingVertical: Spacing.xs,
-        borderRadius: BorderRadius.round,
+        paddingVertical: Spacing.sm,
+        borderRadius: BorderRadius.full,
+        borderWidth: 1,
+        borderColor: Colors.glassBorder,
     },
-    pulseDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: '#4ADE80',
-        marginRight: Spacing.xs,
+    statusDotWrapper: {
+        width: 12,
+        height: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: Spacing.sm,
     },
-    pulseText: {
-        fontSize: Typography.bodySmall,
-        color: 'rgba(255, 255, 255, 0.9)',
+    statusPulse: {
+        position: 'absolute',
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        backgroundColor: Colors.success,
+    },
+    statusDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: Colors.success,
+    },
+    statusText: {
+        fontSize: Typography.caption,
+        color: Colors.success,
         fontWeight: Typography.fontMedium,
     },
     formCard: {
-        backgroundColor: Colors.white,
-        borderRadius: BorderRadius.xxl,
-        padding: Spacing.xxl,
-        ...Shadows.large,
+        borderRadius: BorderRadius.xl,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Colors.glassBorder,
+        ...Shadows.lg,
+    },
+    formGradient: {
+        padding: Spacing.xl,
     },
     formHeader: {
         marginBottom: Spacing.xxl,
@@ -335,119 +584,129 @@ const styles = StyleSheet.create({
     formTitle: {
         fontSize: Typography.h4,
         fontWeight: Typography.fontBold,
-        color: Colors.gray800,
-        marginBottom: Spacing.xs,
+        color: Colors.text,
     },
     formSubtitle: {
         fontSize: Typography.body,
-        color: Colors.gray500,
+        color: Colors.textSecondary,
+        marginTop: Spacing.xs,
     },
-    inputWrapper: {
+    fieldContainer: {
+        marginBottom: Spacing.lg,
+    },
+    fieldLabel: {
+        fontSize: Typography.bodySmall,
+        fontWeight: Typography.fontMedium,
+        color: Colors.textSecondary,
+        marginBottom: Spacing.sm,
+        marginLeft: Spacing.xs,
+    },
+    inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: Colors.gray50,
+        backgroundColor: Colors.bgInput,
         borderRadius: BorderRadius.md,
-        marginBottom: Spacing.lg,
-        borderWidth: 2,
-        borderColor: 'transparent',
+        borderWidth: 1.5,
+        borderColor: Colors.border,
     },
-    inputWrapperFocused: {
+    inputFocused: {
         borderColor: Colors.primary,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.surface,
     },
-    inputIconContainer: {
-        paddingLeft: Spacing.lg,
-        paddingRight: Spacing.sm,
+    inputIcon: {
+        marginLeft: Spacing.lg,
     },
     input: {
         flex: 1,
         paddingVertical: Spacing.lg,
-        paddingRight: Spacing.lg,
+        paddingHorizontal: Spacing.md,
         fontSize: Typography.body,
-        color: Colors.gray800,
+        color: Colors.text,
     },
     eyeButton: {
         padding: Spacing.lg,
     },
-    loginButton: {
-        marginTop: Spacing.sm,
+    forgotBtn: {
+        alignSelf: 'flex-end',
+        marginBottom: Spacing.xl,
+    },
+    forgotText: {
+        fontSize: Typography.bodySmall,
+        color: Colors.primary,
+        fontWeight: Typography.fontMedium,
+    },
+    loginBtn: {
         borderRadius: BorderRadius.md,
         overflow: 'hidden',
         ...Shadows.glow,
     },
-    loginButtonDisabled: {
-        opacity: 0.7,
-    },
-    loginButtonGradient: {
+    loginBtnGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: Spacing.lg,
+        gap: Spacing.sm,
     },
-    loginButtonText: {
-        color: Colors.white,
+    loginBtnText: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
-        letterSpacing: 0.5,
-    },
-    loginButtonIcon: {
-        marginLeft: Spacing.sm,
+        color: Colors.white,
     },
     divider: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginVertical: Spacing.xl,
+        marginVertical: Spacing.xxl,
     },
     dividerLine: {
         flex: 1,
         height: 1,
-        backgroundColor: Colors.gray200,
+        backgroundColor: Colors.border,
     },
     dividerText: {
-        marginHorizontal: Spacing.lg,
-        color: Colors.gray400,
-        fontSize: Typography.bodySmall,
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+        marginHorizontal: Spacing.md,
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
     },
-    registerButton: {
-        borderWidth: 2,
-        borderColor: Colors.primary,
-        borderRadius: BorderRadius.md,
-        paddingVertical: Spacing.lg,
-        alignItems: 'center',
-    },
-    registerButtonText: {
-        color: Colors.primary,
-        fontSize: Typography.body,
-        fontWeight: Typography.fontSemiBold,
-    },
-    footer: {
-        marginTop: Spacing.xxxl,
-        alignItems: 'center',
-    },
-    footerIconRow: {
+    socialRow: {
         flexDirection: 'row',
-        marginBottom: Spacing.md,
+        justifyContent: 'center',
+        gap: Spacing.lg,
     },
-    footerIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    socialBtn: {
+        width: 56,
+        height: 56,
+        borderRadius: BorderRadius.md,
+        backgroundColor: Colors.surface,
+        borderWidth: 1,
+        borderColor: Colors.border,
         justifyContent: 'center',
         alignItems: 'center',
-        marginHorizontal: Spacing.xs,
     },
-    footerText: {
-        color: 'rgba(255, 255, 255, 0.9)',
+    registerSection: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: Spacing.xxl,
+    },
+    registerText: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontMedium,
-        marginBottom: Spacing.xs,
+        color: Colors.textSecondary,
     },
-    footerSubtext: {
-        color: 'rgba(255, 255, 255, 0.6)',
-        fontSize: Typography.bodySmall,
+    registerLink: {
+        fontSize: Typography.body,
+        fontWeight: Typography.fontBold,
+        color: Colors.primary,
+    },
+    securityBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: Spacing.xl,
+        gap: Spacing.xs,
+    },
+    securityText: {
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
     },
 });
 

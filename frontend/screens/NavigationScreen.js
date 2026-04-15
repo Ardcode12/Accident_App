@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -6,22 +6,22 @@ import {
     TouchableOpacity,
     Dimensions,
     Linking,
+    StatusBar,
+    Platform,
+    ActivityIndicator,
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import MapViewDirections from 'react-native-maps-directions';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
 const { width, height } = Dimensions.get('window');
 
-// Google Maps API Key for Directions routing
-const GOOGLE_MAPS_API_KEY = 'AIzaSyDWiqhlhnQmKJXvC0xzlg-GG6TWveRgeGU';
-
 const NavigationScreen = ({ route, navigation }) => {
     const { accident } = route.params;
-    const mapRef = useRef(null);
     const [userLocation, setUserLocation] = useState(null);
-    const [routeInfo, setRouteInfo] = useState(null);
+    const [loadingLocation, setLoadingLocation] = useState(true);
+    const [distance, setDistance] = useState(null);
 
     useEffect(() => {
         getCurrentLocation();
@@ -32,28 +32,35 @@ const NavigationScreen = ({ route, navigation }) => {
             const location = await Location.getCurrentPositionAsync({
                 accuracy: Location.Accuracy.High,
             });
-            setUserLocation({
+            const userCoords = {
                 latitude: location.coords.latitude,
                 longitude: location.coords.longitude,
-            });
+            };
+            setUserLocation(userCoords);
+
+            // Calculate approximate distance
+            const dist = calculateDistance(
+                userCoords.latitude, userCoords.longitude,
+                accident.location_lat, accident.location_lng
+            );
+            setDistance(dist.toFixed(1));
         } catch (error) {
             console.error('Location error:', error);
+        } finally {
+            setLoadingLocation(false);
         }
     };
 
-    const fitToMarkers = () => {
-        if (mapRef.current && userLocation) {
-            mapRef.current.fitToCoordinates(
-                [
-                    userLocation,
-                    { latitude: accident.location_lat, longitude: accident.location_lng },
-                ],
-                {
-                    edgePadding: { top: 100, right: 50, bottom: 200, left: 50 },
-                    animated: true,
-                }
-            );
-        }
+    // Haversine formula for distance calculation
+    const calculateDistance = (lat1, lon1, lat2, lon2) => {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
     };
 
     const openGoogleMaps = () => {
@@ -61,99 +68,131 @@ const NavigationScreen = ({ route, navigation }) => {
         Linking.openURL(url);
     };
 
-    const handleDirectionsReady = (result) => {
-        setRouteInfo({
-            distance: result.distance.toFixed(1),
-            duration: Math.ceil(result.duration),
-        });
-        fitToMarkers();
-    };
-
     return (
         <View style={styles.container}>
-            {/* Map */}
-            <MapView
-                ref={mapRef}
-                style={styles.map}
-                provider={PROVIDER_GOOGLE}
-                showsUserLocation
-                showsMyLocationButton={false}
-                initialRegion={{
-                    latitude: accident.location_lat,
-                    longitude: accident.location_lng,
-                    latitudeDelta: 0.05,
-                    longitudeDelta: 0.05,
-                }}
-            >
-                {/* Accident Marker */}
-                <Marker
-                    coordinate={{
-                        latitude: accident.location_lat,
-                        longitude: accident.location_lng,
-                    }}
-                    title="Accident Location"
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+
+            {/* Top Section - Location Visual */}
+            <View style={styles.heroSection}>
+                <LinearGradient
+                    colors={[Colors.bgElevated, Colors.bg]}
+                    style={styles.heroGradient}
                 >
-                    <View style={styles.accidentMarker}>
-                        <Ionicons name="warning" size={20} color="#fff" />
+                    {/* Decorative circles */}
+                    <View style={styles.decorCircle1} />
+                    <View style={styles.decorCircle2} />
+                    <View style={styles.decorCircle3} />
+
+                    {/* Connection visualization */}
+                    <View style={styles.connectionVisual}>
+                        {/* Your Location */}
+                        <View style={styles.locationPoint}>
+                            <LinearGradient colors={Gradients.ocean} style={styles.locationDot}>
+                                <Ionicons name="person" size={20} color={Colors.white} />
+                            </LinearGradient>
+                            <Text style={styles.locationPointLabel}>You</Text>
+                        </View>
+
+                        {/* Connecting line */}
+                        <View style={styles.connectionLine}>
+                            <View style={styles.dashedLine} />
+                            {distance && (
+                                <View style={styles.distanceFloatingBadge}>
+                                    <Text style={styles.distanceFloatingText}>{distance} km</Text>
+                                </View>
+                            )}
+                        </View>
+
+                        {/* Accident Location */}
+                        <View style={styles.locationPoint}>
+                            <LinearGradient colors={Gradients.primary} style={styles.locationDot}>
+                                <Ionicons name="warning" size={20} color={Colors.white} />
+                            </LinearGradient>
+                            <Text style={styles.locationPointLabel}>Accident</Text>
+                        </View>
                     </View>
-                </Marker>
+                </LinearGradient>
+            </View>
 
-                {/* Route */}
-                {userLocation && (
-                    <MapViewDirections
-                        origin={userLocation}
-                        destination={{
-                            latitude: accident.location_lat,
-                            longitude: accident.location_lng,
-                        }}
-                        apikey={GOOGLE_MAPS_API_KEY}
-                        strokeWidth={5}
-                        strokeColor="#DC2626"
-                        onReady={handleDirectionsReady}
-                    />
-                )}
-            </MapView>
-
-            {/* Info Card */}
+            {/* Bottom Info Card */}
             <View style={styles.infoCard}>
-                <View style={styles.routeInfo}>
-                    <View style={styles.routeItem}>
-                        <Ionicons name="navigate" size={24} color="#DC2626" />
-                        <View style={styles.routeItemContent}>
-                            <Text style={styles.routeLabel}>Distance</Text>
-                            <Text style={styles.routeValue}>
-                                {routeInfo?.distance || accident.distance_km || '--'} km
+                <View style={styles.cardHandle} />
+
+                {/* Stats Row */}
+                <View style={styles.statsRow}>
+                    <View style={styles.statItem}>
+                        <View style={[styles.statIconBg, { backgroundColor: Colors.primaryMuted }]}>
+                            <Ionicons name="navigate" size={22} color={Colors.primary} />
+                        </View>
+                        <View>
+                            <Text style={styles.statLabel}>Distance</Text>
+                            <Text style={styles.statValue}>
+                                {loadingLocation ? '...' : (distance || accident.distance_km || '--')} km
                             </Text>
                         </View>
                     </View>
 
-                    <View style={styles.routeDivider} />
+                    <View style={styles.statDivider} />
 
-                    <View style={styles.routeItem}>
-                        <Ionicons name="time" size={24} color="#DC2626" />
-                        <View style={styles.routeItemContent}>
-                            <Text style={styles.routeLabel}>ETA</Text>
-                            <Text style={styles.routeValue}>
-                                {routeInfo?.duration || accident.eta_minutes || '--'} min
+                    <View style={styles.statItem}>
+                        <View style={[styles.statIconBg, { backgroundColor: Colors.accentMuted }]}>
+                            <Ionicons name="time" size={22} color={Colors.accent} />
+                        </View>
+                        <View>
+                            <Text style={styles.statLabel}>ETA</Text>
+                            <Text style={styles.statValue}>
+                                {accident.eta_minutes || (distance ? Math.ceil(parseFloat(distance) * 2) : '--')} min
                             </Text>
                         </View>
                     </View>
                 </View>
 
+                {/* Destination coordinate info */}
+                <View style={styles.destInfo}>
+                    <View style={styles.destInfoRow}>
+                        <Ionicons name="location" size={16} color={Colors.primary} />
+                        <Text style={styles.destInfoText}>
+                            Destination: {accident.location_lat.toFixed(4)}, {accident.location_lng.toFixed(4)}
+                        </Text>
+                    </View>
+                    {userLocation && (
+                        <View style={styles.destInfoRow}>
+                            <Ionicons name="navigate-circle" size={16} color={Colors.secondary} />
+                            <Text style={styles.destInfoText}>
+                                Your location: {userLocation.latitude.toFixed(4)}, {userLocation.longitude.toFixed(4)}
+                            </Text>
+                        </View>
+                    )}
+                </View>
+
+                {/* Buttons */}
                 <View style={styles.buttonContainer}>
                     <TouchableOpacity
-                        style={styles.recenterButton}
-                        onPress={fitToMarkers}
+                        style={styles.refreshBtn}
+                        onPress={getCurrentLocation}
+                        activeOpacity={0.8}
                     >
-                        <Ionicons name="locate" size={22} color="#DC2626" />
+                        {loadingLocation ? (
+                            <ActivityIndicator size="small" color={Colors.primary} />
+                        ) : (
+                            <Ionicons name="refresh" size={22} color={Colors.primary} />
+                        )}
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={styles.navigateButton}
                         onPress={openGoogleMaps}
+                        activeOpacity={0.85}
                     >
-                        <Ionicons name="navigate" size={22} color="#fff" />
-                        <Text style={styles.navigateButtonText}>Open in Google Maps</Text>
+                        <LinearGradient
+                            colors={Gradients.primary}
+                            style={styles.navigateBtnGradient}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                        >
+                            <Ionicons name="navigate" size={22} color={Colors.white} />
+                            <Text style={styles.navigateButtonText}>Open in Google Maps</Text>
+                        </LinearGradient>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -164,92 +203,207 @@ const NavigationScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: Colors.bg,
     },
-    map: {
+    // Hero Section
+    heroSection: {
         flex: 1,
     },
-    accidentMarker: {
-        backgroundColor: '#DC2626',
-        padding: 10,
-        borderRadius: 25,
-        borderWidth: 3,
-        borderColor: '#fff',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-        elevation: 5,
+    heroGradient: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.xl,
     },
-    infoCard: {
+    decorCircle1: {
         position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: '#fff',
-        borderTopLeftRadius: 25,
-        borderTopRightRadius: 25,
-        padding: 25,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 10,
+        width: 200,
+        height: 200,
+        borderRadius: 100,
+        backgroundColor: 'rgba(255, 107, 107, 0.04)',
+        top: 40,
+        right: -60,
     },
-    routeInfo: {
+    decorCircle2: {
+        position: 'absolute',
+        width: 150,
+        height: 150,
+        borderRadius: 75,
+        backgroundColor: 'rgba(78, 205, 196, 0.04)',
+        bottom: 60,
+        left: -40,
+    },
+    decorCircle3: {
+        position: 'absolute',
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: 'rgba(167, 139, 250, 0.03)',
+        top: 100,
+        left: 40,
+    },
+    connectionVisual: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 20,
+        justifyContent: 'center',
+        width: '100%',
+        maxWidth: 340,
     },
-    routeItem: {
+    locationPoint: {
+        alignItems: 'center',
+        gap: Spacing.sm,
+    },
+    locationDot: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...Shadows.glow,
+    },
+    locationPointLabel: {
+        fontSize: Typography.caption,
+        color: Colors.textSecondary,
+        fontWeight: Typography.fontSemiBold,
+    },
+    connectionLine: {
+        flex: 1,
+        height: 2,
+        marginHorizontal: Spacing.md,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    dashedLine: {
+        width: '100%',
+        height: 2,
+        borderStyle: 'dashed',
+        borderWidth: 1,
+        borderColor: Colors.surfaceLighter,
+        borderRadius: 1,
+    },
+    distanceFloatingBadge: {
+        position: 'absolute',
+        backgroundColor: Colors.bgCard,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.xs,
+        borderRadius: BorderRadius.full,
+        borderWidth: 1,
+        borderColor: Colors.border,
+    },
+    distanceFloatingText: {
+        fontSize: Typography.caption,
+        color: Colors.text,
+        fontWeight: Typography.fontBold,
+    },
+    // Info Card
+    infoCard: {
+        backgroundColor: Colors.bgElevated,
+        borderTopLeftRadius: BorderRadius.xxl,
+        borderTopRightRadius: BorderRadius.xxl,
+        padding: Spacing.xl,
+        paddingBottom: Platform.OS === 'ios' ? Spacing.xxxl : Spacing.xl,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+        borderColor: Colors.border,
+        ...Shadows.lg,
+    },
+    cardHandle: {
+        width: 40,
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: Colors.surfaceLighter,
+        alignSelf: 'center',
+        marginBottom: Spacing.xl,
+    },
+    statsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Colors.bgCard,
+        borderRadius: BorderRadius.lg,
+        padding: Spacing.lg,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
+        marginBottom: Spacing.lg,
+    },
+    statItem: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: Spacing.md,
     },
-    routeItemContent: {},
-    routeLabel: {
-        fontSize: 12,
-        color: '#999',
+    statIconBg: {
+        width: 44,
+        height: 44,
+        borderRadius: BorderRadius.md,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
-    routeValue: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#333',
+    statLabel: {
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
+        fontWeight: Typography.fontMedium,
     },
-    routeDivider: {
+    statValue: {
+        fontSize: Typography.h4,
+        fontWeight: Typography.fontBold,
+        color: Colors.text,
+    },
+    statDivider: {
         width: 1,
         height: 40,
-        backgroundColor: '#e0e0e0',
-        marginHorizontal: 20,
+        backgroundColor: Colors.border,
+        marginHorizontal: Spacing.lg,
+    },
+    destInfo: {
+        backgroundColor: Colors.glass,
+        borderRadius: BorderRadius.md,
+        padding: Spacing.md,
+        marginBottom: Spacing.lg,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        gap: Spacing.sm,
+    },
+    destInfoRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.sm,
+    },
+    destInfoText: {
+        fontSize: Typography.caption,
+        color: Colors.textSecondary,
+        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
     },
     buttonContainer: {
         flexDirection: 'row',
-        gap: 12,
+        gap: Spacing.md,
     },
-    recenterButton: {
-        width: 50,
-        height: 50,
-        borderRadius: 12,
-        borderWidth: 2,
-        borderColor: '#DC2626',
+    refreshBtn: {
+        width: 52,
+        height: 52,
+        borderRadius: BorderRadius.md,
+        borderWidth: 1.5,
+        borderColor: Colors.primary,
+        backgroundColor: Colors.primaryMuted,
         justifyContent: 'center',
         alignItems: 'center',
     },
     navigateButton: {
         flex: 1,
+        borderRadius: BorderRadius.md,
+        overflow: 'hidden',
+        ...Shadows.glow,
+    },
+    navigateBtnGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 15,
-        borderRadius: 12,
-        backgroundColor: '#DC2626',
-        gap: 10,
+        paddingVertical: Spacing.lg,
+        gap: Spacing.sm,
     },
     navigateButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: '600',
+        color: Colors.white,
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
     },
 });
 

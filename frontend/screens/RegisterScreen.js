@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -12,13 +12,14 @@ import {
     ActivityIndicator,
     Dimensions,
     StatusBar,
+    Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import { Colors, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 const RegisterScreen = ({ navigation }) => {
     const { register } = useAuth();
@@ -36,6 +37,78 @@ const RegisterScreen = ({ navigation }) => {
     });
     const [loading, setLoading] = useState(false);
     const [focusedInput, setFocusedInput] = useState(null);
+    const [showPassword, setShowPassword] = useState(false);
+
+    // Animations
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(30)).current;
+    const glowAnim = useRef(new Animated.Value(0)).current;
+    const ambulanceScale = useRef(new Animated.Value(1)).current;
+    const volunteerScale = useRef(new Animated.Value(0.95)).current;
+    const orb1Anim = useRef(new Animated.Value(0)).current;
+    const orb2Anim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        Animated.parallel([
+            Animated.timing(fadeAnim, {
+                toValue: 1,
+                duration: 600,
+                useNativeDriver: true,
+            }),
+            Animated.spring(slideAnim, {
+                toValue: 0,
+                friction: 8,
+                useNativeDriver: true,
+            }),
+        ]).start();
+
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(glowAnim, {
+                    toValue: 1,
+                    duration: 2500,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(glowAnim, {
+                    toValue: 0,
+                    duration: 2500,
+                    useNativeDriver: true,
+                }),
+            ])
+        ).start();
+
+        // Orb animations
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(orb1Anim, { toValue: 1, duration: 8000, useNativeDriver: true }),
+                Animated.timing(orb1Anim, { toValue: 0, duration: 8000, useNativeDriver: true }),
+            ])
+        ).start();
+
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(orb2Anim, { toValue: 1, duration: 10000, useNativeDriver: true }),
+                Animated.timing(orb2Anim, { toValue: 0, duration: 10000, useNativeDriver: true }),
+            ])
+        ).start();
+    }, []);
+
+    useEffect(() => {
+        const activeScale = { toValue: 1.02, friction: 5, tension: 100, useNativeDriver: true };
+        const inactiveScale = { toValue: 0.98, friction: 5, tension: 100, useNativeDriver: true };
+
+        if (userType === 'ambulance_driver') {
+            Animated.parallel([
+                Animated.spring(ambulanceScale, activeScale),
+                Animated.spring(volunteerScale, inactiveScale),
+            ]).start();
+        } else {
+            Animated.parallel([
+                Animated.spring(ambulanceScale, inactiveScale),
+                Animated.spring(volunteerScale, activeScale),
+            ]).start();
+        }
+    }, [userType]);
 
     const updateField = (field, value) => {
         setFormData((prev) => ({ ...prev, [field]: value }));
@@ -43,23 +116,19 @@ const RegisterScreen = ({ navigation }) => {
 
     const handleRegister = async () => {
         if (!formData.name || !formData.email || !formData.phone || !formData.password) {
-            Alert.alert('Error', 'Please fill all required fields');
+            Alert.alert('Missing Fields', 'Please fill all required fields');
             return;
         }
-
         if (formData.password !== formData.confirmPassword) {
-            Alert.alert('Error', 'Passwords do not match');
+            Alert.alert('Password Mismatch', 'Passwords do not match');
             return;
         }
-
         if (formData.password.length < 6) {
-            Alert.alert('Error', 'Password must be at least 6 characters');
+            Alert.alert('Weak Password', 'Password must be at least 6 characters');
             return;
         }
-
-        // License number required for ALL users
         if (!formData.license_number) {
-            Alert.alert('Error', 'License number is required for all drivers');
+            Alert.alert('Missing License', 'License number is required');
             return;
         }
 
@@ -69,7 +138,7 @@ const RegisterScreen = ({ navigation }) => {
             phone: formData.phone,
             password: formData.password,
             user_type: userType,
-            license_number: formData.license_number, // Required for all
+            license_number: formData.license_number,
             ambulance_number: userType === 'ambulance_driver' ? formData.ambulance_number : null,
             vehicle_number: userType === 'volunteer_driver' ? formData.vehicle_number : null,
             vehicle_type: userType === 'volunteer_driver' ? formData.vehicle_type : null,
@@ -80,10 +149,9 @@ const RegisterScreen = ({ navigation }) => {
         setLoading(false);
 
         if (result.success) {
-            // Navigate directly to OTP verification screen
             navigation.navigate('OTPVerification', {
                 email: formData.email,
-                fromRegistration: true
+                fromRegistration: true,
             });
         } else {
             Alert.alert('Registration Failed', result.error);
@@ -91,55 +159,87 @@ const RegisterScreen = ({ navigation }) => {
     };
 
     const renderInput = (icon, placeholder, field, options = {}) => (
-        <View style={[
-            styles.inputWrapper,
-            focusedInput === field && styles.inputWrapperFocused
-        ]}>
-            <View style={styles.inputIconContainer}>
-                <Ionicons
-                    name={icon}
-                    size={20}
-                    color={focusedInput === field ? Colors.primary : Colors.gray400}
-                />
-            </View>
+        <View
+            style={[
+                styles.inputContainer,
+                focusedInput === field && styles.inputFocused,
+            ]}
+        >
+            <Ionicons
+                name={icon}
+                size={20}
+                color={focusedInput === field ? Colors.primary : Colors.textMuted}
+                style={styles.inputIcon}
+            />
             <TextInput
                 style={styles.input}
                 placeholder={placeholder}
-                placeholderTextColor={Colors.gray400}
+                placeholderTextColor={Colors.textMuted}
                 value={formData[field]}
                 onChangeText={(value) => updateField(field, value)}
                 onFocus={() => setFocusedInput(field)}
                 onBlur={() => setFocusedInput(null)}
                 {...options}
             />
+            {field === 'password' || field === 'confirmPassword' ? (
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                    <Ionicons
+                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                        size={20}
+                        color={Colors.textMuted}
+                    />
+                </TouchableOpacity>
+            ) : null}
         </View>
     );
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={Colors.primary} />
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-            {/* Header with Gradient */}
-            <LinearGradient
-                colors={[Colors.primary, Colors.primaryDark, '#7F1D1D']}
-                style={styles.headerGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-            >
-                <View style={styles.decorCircle} />
+            {/* Background */}
+            <View style={styles.bgContainer}>
+                <LinearGradient
+                    colors={['#0F0F14', '#16161D', '#0F0F14']}
+                    style={StyleSheet.absoluteFill}
+                />
+                <Animated.View
+                    style={[
+                        styles.orb,
+                        styles.orb1,
+                        {
+                            transform: [
+                                { translateY: orb1Anim.interpolate({ inputRange: [0, 1], outputRange: [0, -25] }) },
+                            ],
+                            opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.55] }),
+                        },
+                    ]}
+                />
+                <Animated.View
+                    style={[
+                        styles.orb,
+                        styles.orb2,
+                        {
+                            transform: [
+                                { translateX: orb2Anim.interpolate({ inputRange: [0, 1], outputRange: [0, 30] }) },
+                            ],
+                            opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.45] }),
+                        },
+                    ]}
+                />
+            </View>
 
-                <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={() => navigation.goBack()}
-                >
-                    <Ionicons name="arrow-back" size={24} color="#fff" />
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                    <Ionicons name="arrow-back" size={24} color={Colors.text} />
                 </TouchableOpacity>
-
-                <View style={styles.headerContent}>
-                    <Text style={styles.headerTitle}>Join Our Network</Text>
-                    <Text style={styles.headerSubtitle}>Create an account to start saving lives</Text>
+                <View style={styles.headerCenter}>
+                    <Text style={styles.headerTitle}>Create Account</Text>
+                    <Text style={styles.headerSubtitle}>Join the emergency network</Text>
                 </View>
-            </LinearGradient>
+                <View style={{ width: 44 }} />
+            </View>
 
             <KeyboardAvoidingView
                 style={styles.keyboardView}
@@ -150,173 +250,190 @@ const RegisterScreen = ({ navigation }) => {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* User Type Selection */}
-                    <View style={styles.typeSelectionCard}>
-                        <Text style={styles.typeSelectionTitle}>I am registering as</Text>
-                        <View style={styles.typeButtons}>
-                            <TouchableOpacity
-                                style={[
-                                    styles.typeButton,
-                                    userType === 'ambulance_driver' && styles.typeButtonActive,
-                                ]}
-                                onPress={() => setUserType('ambulance_driver')}
-                                activeOpacity={0.8}
-                            >
-                                <LinearGradient
-                                    colors={userType === 'ambulance_driver'
-                                        ? [Colors.primary, Colors.primaryDark]
-                                        : [Colors.white, Colors.white]}
-                                    style={styles.typeButtonGradient}
-                                >
-                                    <View style={[
-                                        styles.typeIconContainer,
-                                        userType === 'ambulance_driver' && styles.typeIconContainerActive
-                                    ]}>
-                                        <Ionicons
-                                            name="medkit"
-                                            size={24}
-                                            color={userType === 'ambulance_driver' ? '#fff' : Colors.primary}
-                                        />
-                                    </View>
-                                    <Text style={[
-                                        styles.typeButtonText,
-                                        userType === 'ambulance_driver' && styles.typeButtonTextActive,
-                                    ]}>
-                                        Ambulance Driver
-                                    </Text>
-                                </LinearGradient>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={[
-                                    styles.typeButton,
-                                    userType === 'volunteer_driver' && styles.typeButtonActive,
-                                ]}
-                                onPress={() => setUserType('volunteer_driver')}
-                                activeOpacity={0.8}
-                            >
-                                <LinearGradient
-                                    colors={userType === 'volunteer_driver'
-                                        ? [Colors.primary, Colors.primaryDark]
-                                        : [Colors.white, Colors.white]}
-                                    style={styles.typeButtonGradient}
-                                >
-                                    <View style={[
-                                        styles.typeIconContainer,
-                                        userType === 'volunteer_driver' && styles.typeIconContainerActive
-                                    ]}>
-                                        <Ionicons
-                                            name="people"
-                                            size={24}
-                                            color={userType === 'volunteer_driver' ? '#fff' : Colors.secondary}
-                                        />
-                                    </View>
-                                    <Text style={[
-                                        styles.typeButtonText,
-                                        userType === 'volunteer_driver' && styles.typeButtonTextActive,
-                                    ]}>
-                                        Volunteer
-                                    </Text>
-                                </LinearGradient>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    {/* Basic Info Section */}
-                    <View style={styles.sectionCard}>
-                        <View style={styles.sectionHeader}>
-                            <View style={styles.sectionIcon}>
-                                <Ionicons name="person" size={18} color={Colors.primary} />
-                            </View>
-                            <Text style={styles.sectionTitle}>Personal Information</Text>
-                        </View>
-
-                        {renderInput('person-outline', 'Full Name *', 'name')}
-                        {renderInput('mail-outline', 'Email Address *', 'email', {
-                            keyboardType: 'email-address',
-                            autoCapitalize: 'none'
-                        })}
-                        {renderInput('call-outline', 'Phone Number *', 'phone', {
-                            keyboardType: 'phone-pad'
-                        })}
-                    </View>
-
-                    {/* Role-specific Info */}
-                    <View style={styles.sectionCard}>
-                        <View style={styles.sectionHeader}>
-                            <View style={[styles.sectionIcon, { backgroundColor: Colors.infoBg }]}>
-                                <Ionicons name="car" size={18} color={Colors.secondary} />
-                            </View>
-                            <Text style={styles.sectionTitle}>
-                                {userType === 'ambulance_driver' ? 'Ambulance Details' : 'Vehicle Details'}
-                            </Text>
-                        </View>
-
-                        {userType === 'ambulance_driver' ? (
-                            <>
-                                {renderInput('card-outline', 'License Number *', 'license_number')}
-                                {renderInput('bus-outline', 'Ambulance Number', 'ambulance_number')}
-                            </>
-                        ) : (
-                            <>
-                                {renderInput('card-outline', 'License Number *', 'license_number')}
-                                {renderInput('car-outline', 'Vehicle Number', 'vehicle_number')}
-                                {renderInput('options-outline', 'Vehicle Type (Car, Bike)', 'vehicle_type')}
-                            </>
-                        )}
-                    </View>
-
-                    {/* Password Section */}
-                    <View style={styles.sectionCard}>
-                        <View style={styles.sectionHeader}>
-                            <View style={[styles.sectionIcon, { backgroundColor: Colors.successBg }]}>
-                                <Ionicons name="shield-checkmark" size={18} color={Colors.success} />
-                            </View>
-                            <Text style={styles.sectionTitle}>Security</Text>
-                        </View>
-
-                        {renderInput('lock-closed-outline', 'Password *', 'password', {
-                            secureTextEntry: true
-                        })}
-                        {renderInput('lock-closed-outline', 'Confirm Password *', 'confirmPassword', {
-                            secureTextEntry: true
-                        })}
-                    </View>
-
-                    {/* Register Button */}
-                    <TouchableOpacity
-                        style={[styles.registerButton, loading && styles.registerButtonDisabled]}
-                        onPress={handleRegister}
-                        disabled={loading}
-                        activeOpacity={0.8}
+                    <Animated.View
+                        style={{
+                            opacity: fadeAnim,
+                            transform: [{ translateY: slideAnim }],
+                        }}
                     >
-                        <LinearGradient
-                            colors={loading ? [Colors.gray400, Colors.gray500] : [Colors.primary, Colors.primaryDark]}
-                            style={styles.registerButtonGradient}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                        >
-                            {loading ? (
-                                <ActivityIndicator color="#fff" size="small" />
+                        {/* Role Selection */}
+                        <View style={styles.sectionCard}>
+                            <View style={styles.sectionHeader}>
+                                <LinearGradient colors={Gradients.accent} style={styles.sectionIconBg}>
+                                    <Ionicons name="people" size={16} color={Colors.white} />
+                                </LinearGradient>
+                                <Text style={styles.sectionTitle}>Select Your Role</Text>
+                            </View>
+
+                            <View style={styles.roleRow}>
+                                <Animated.View style={[styles.roleCardWrapper, { transform: [{ scale: ambulanceScale }] }]}>
+                                    <TouchableOpacity
+                                        activeOpacity={0.9}
+                                        onPress={() => setUserType('ambulance_driver')}
+                                    >
+                                        <LinearGradient
+                                            colors={userType === 'ambulance_driver' ? Gradients.primary : [Colors.surface, Colors.bgCard]}
+                                            style={[
+                                                styles.roleCard,
+                                                userType === 'ambulance_driver' && styles.roleCardActive,
+                                            ]}
+                                        >
+                                            <View style={[styles.roleIconBg, userType === 'ambulance_driver' && styles.roleIconBgActive]}>
+                                                <Ionicons
+                                                    name="medkit"
+                                                    size={26}
+                                                    color={userType === 'ambulance_driver' ? Colors.white : Colors.primary}
+                                                />
+                                            </View>
+                                            <Text style={[styles.roleTitle, userType === 'ambulance_driver' && styles.roleTitleActive]}>
+                                                Ambulance
+                                            </Text>
+                                            <Text style={[styles.roleSubtitle, userType === 'ambulance_driver' && styles.roleSubtitleActive]}>
+                                                Emergency Driver
+                                            </Text>
+                                            {userType === 'ambulance_driver' && (
+                                                <View style={styles.roleCheck}>
+                                                    <Ionicons name="checkmark" size={14} color={Colors.white} />
+                                                </View>
+                                            )}
+                                        </LinearGradient>
+                                    </TouchableOpacity>
+                                </Animated.View>
+
+                                <Animated.View style={[styles.roleCardWrapper, { transform: [{ scale: volunteerScale }] }]}>
+                                    <TouchableOpacity
+                                        activeOpacity={0.9}
+                                        onPress={() => setUserType('volunteer_driver')}
+                                    >
+                                        <LinearGradient
+                                            colors={userType === 'volunteer_driver' ? Gradients.accent : [Colors.surface, Colors.bgCard]}
+                                            style={[
+                                                styles.roleCard,
+                                                userType === 'volunteer_driver' && styles.roleCardActive,
+                                            ]}
+                                        >
+                                            <View style={[styles.roleIconBg, userType === 'volunteer_driver' && styles.roleIconBgActiveAlt]}>
+                                                <Ionicons
+                                                    name="hand-left"
+                                                    size={26}
+                                                    color={userType === 'volunteer_driver' ? Colors.white : Colors.accent}
+                                                />
+                                            </View>
+                                            <Text style={[styles.roleTitle, userType === 'volunteer_driver' && styles.roleTitleActive]}>
+                                                Volunteer
+                                            </Text>
+                                            <Text style={[styles.roleSubtitle, userType === 'volunteer_driver' && styles.roleSubtitleActive]}>
+                                                Community Helper
+                                            </Text>
+                                            {userType === 'volunteer_driver' && (
+                                                <View style={[styles.roleCheck, { backgroundColor: Colors.accentDark }]}>
+                                                    <Ionicons name="checkmark" size={14} color={Colors.white} />
+                                                </View>
+                                            )}
+                                        </LinearGradient>
+                                    </TouchableOpacity>
+                                </Animated.View>
+                            </View>
+                        </View>
+
+                        {/* Personal Info */}
+                        <View style={styles.sectionCard}>
+                            <View style={styles.sectionHeader}>
+                                <LinearGradient colors={Gradients.secondary} style={styles.sectionIconBg}>
+                                    <Ionicons name="person" size={16} color={Colors.white} />
+                                </LinearGradient>
+                                <Text style={styles.sectionTitle}>Personal Information</Text>
+                            </View>
+                            {renderInput('person-outline', 'Full Name *', 'name')}
+                            {renderInput('mail-outline', 'Email Address *', 'email', {
+                                keyboardType: 'email-address',
+                                autoCapitalize: 'none',
+                            })}
+                            {renderInput('call-outline', 'Phone Number *', 'phone', {
+                                keyboardType: 'phone-pad',
+                            })}
+                        </View>
+
+                        {/* Vehicle Details */}
+                        <View style={styles.sectionCard}>
+                            <View style={styles.sectionHeader}>
+                                <LinearGradient colors={['#FFA502', '#FF6348']} style={styles.sectionIconBg}>
+                                    <Ionicons name="car-sport" size={16} color={Colors.white} />
+                                </LinearGradient>
+                                <Text style={styles.sectionTitle}>
+                                    {userType === 'ambulance_driver' ? 'Ambulance Details' : 'Vehicle Details'}
+                                </Text>
+                            </View>
+                            {renderInput('card-outline', 'License Number *', 'license_number')}
+                            {userType === 'ambulance_driver' ? (
+                                renderInput('bus-outline', 'Ambulance Number', 'ambulance_number')
                             ) : (
                                 <>
-                                    <Text style={styles.registerButtonText}>Create Account</Text>
-                                    <Ionicons name="checkmark-circle" size={20} color="#fff" style={{ marginLeft: 8 }} />
+                                    {renderInput('car-outline', 'Vehicle Number', 'vehicle_number')}
+                                    {renderInput('options-outline', 'Vehicle Type (Car, Bike)', 'vehicle_type')}
                                 </>
                             )}
-                        </LinearGradient>
-                    </TouchableOpacity>
+                        </View>
 
-                    {/* Login Link */}
-                    <TouchableOpacity
-                        style={styles.loginLink}
-                        onPress={() => navigation.goBack()}
-                    >
-                        <Text style={styles.loginLinkText}>
-                            Already have an account?{' '}
-                            <Text style={styles.loginLinkBold}>Sign In</Text>
+                        {/* Security */}
+                        <View style={styles.sectionCard}>
+                            <View style={styles.sectionHeader}>
+                                <LinearGradient colors={Gradients.success} style={styles.sectionIconBg}>
+                                    <Ionicons name="shield-checkmark" size={16} color={Colors.white} />
+                                </LinearGradient>
+                                <Text style={styles.sectionTitle}>Security</Text>
+                            </View>
+                            {renderInput('lock-closed-outline', 'Password *', 'password', {
+                                secureTextEntry: !showPassword,
+                            })}
+                            {renderInput('lock-closed-outline', 'Confirm Password *', 'confirmPassword', {
+                                secureTextEntry: !showPassword,
+                            })}
+                            <View style={styles.passwordHint}>
+                                <Ionicons name="information-circle-outline" size={14} color={Colors.textMuted} />
+                                <Text style={styles.passwordHintText}>Minimum 6 characters required</Text>
+                            </View>
+                        </View>
+
+                        {/* Register Button */}
+                        <TouchableOpacity
+                            style={styles.registerBtn}
+                            onPress={handleRegister}
+                            disabled={loading}
+                            activeOpacity={0.85}
+                        >
+                            <LinearGradient
+                                colors={loading ? ['#3D3D52', '#2D2D3D'] : Gradients.primary}
+                                style={styles.registerBtnGradient}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                            >
+                                {loading ? (
+                                    <ActivityIndicator color={Colors.white} size="small" />
+                                ) : (
+                                    <>
+                                        <Text style={styles.registerBtnText}>Create Account</Text>
+                                        <Ionicons name="arrow-forward" size={20} color={Colors.white} />
+                                    </>
+                                )}
+                            </LinearGradient>
+                        </TouchableOpacity>
+
+                        {/* Login Link */}
+                        <View style={styles.loginRow}>
+                            <Text style={styles.loginText}>Already have an account? </Text>
+                            <TouchableOpacity onPress={() => navigation.goBack()}>
+                                <Text style={styles.loginLink}>Sign In</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Terms */}
+                        <Text style={styles.termsText}>
+                            By creating an account, you agree to our{' '}
+                            <Text style={styles.termsLink}>Terms of Service</Text> and{' '}
+                            <Text style={styles.termsLink}>Privacy Policy</Text>
                         </Text>
-                    </TouchableOpacity>
+                    </Animated.View>
                 </ScrollView>
             </KeyboardAvoidingView>
         </View>
@@ -326,187 +443,231 @@ const RegisterScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.background,
+        backgroundColor: Colors.bg,
     },
-    headerGradient: {
-        paddingTop: Spacing.huge,
-        paddingBottom: Spacing.xxl,
-        paddingHorizontal: Spacing.xl,
-        borderBottomLeftRadius: BorderRadius.xxl,
-        borderBottomRightRadius: BorderRadius.xxl,
-        overflow: 'hidden',
+    bgContainer: {
+        ...StyleSheet.absoluteFillObject,
     },
-    decorCircle: {
+    orb: {
         position: 'absolute',
+        borderRadius: 999,
+    },
+    orb1: {
+        width: 280,
+        height: 280,
+        backgroundColor: Colors.primary,
+        top: -60,
+        right: -80,
+    },
+    orb2: {
         width: 200,
         height: 200,
-        borderRadius: 100,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        top: -80,
-        right: -60,
+        backgroundColor: Colors.accent,
+        bottom: 150,
+        left: -80,
     },
-    backButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingTop: Platform.OS === 'ios' ? 60 : 45,
+        paddingHorizontal: Spacing.xl,
+        paddingBottom: Spacing.md,
+    },
+    backBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: BorderRadius.md,
+        backgroundColor: Colors.glass,
+        borderWidth: 1,
+        borderColor: Colors.glassBorder,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: Spacing.lg,
     },
-    headerContent: {
-        alignItems: 'flex-start',
+    headerCenter: {
+        alignItems: 'center',
     },
     headerTitle: {
-        fontSize: Typography.h3,
+        fontSize: Typography.h5,
         fontWeight: Typography.fontBold,
-        color: Colors.white,
-        marginBottom: Spacing.xs,
+        color: Colors.text,
     },
     headerSubtitle: {
-        fontSize: Typography.body,
-        color: 'rgba(255, 255, 255, 0.8)',
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
+        marginTop: 2,
     },
     keyboardView: {
         flex: 1,
     },
     scrollContent: {
         padding: Spacing.xl,
-        paddingBottom: Spacing.huge,
-    },
-    typeSelectionCard: {
-        backgroundColor: Colors.white,
-        borderRadius: BorderRadius.lg,
-        padding: Spacing.lg,
-        marginBottom: Spacing.lg,
-        ...Shadows.medium,
-    },
-    typeSelectionTitle: {
-        fontSize: Typography.body,
-        color: Colors.gray600,
-        marginBottom: Spacing.md,
-        textAlign: 'center',
-    },
-    typeButtons: {
-        flexDirection: 'row',
-        gap: Spacing.md,
-    },
-    typeButton: {
-        flex: 1,
-        borderRadius: BorderRadius.md,
-        overflow: 'hidden',
-        borderWidth: 2,
-        borderColor: Colors.gray200,
-    },
-    typeButtonActive: {
-        borderColor: Colors.primary,
-    },
-    typeButtonGradient: {
-        alignItems: 'center',
-        paddingVertical: Spacing.lg,
-    },
-    typeIconContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: Colors.errorBg,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: Spacing.sm,
-    },
-    typeIconContainerActive: {
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    },
-    typeButtonText: {
-        fontSize: Typography.bodySmall,
-        fontWeight: Typography.fontSemiBold,
-        color: Colors.gray600,
-    },
-    typeButtonTextActive: {
-        color: Colors.white,
+        paddingBottom: Spacing.massive,
     },
     sectionCard: {
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
         borderRadius: BorderRadius.lg,
         padding: Spacing.lg,
         marginBottom: Spacing.lg,
-        ...Shadows.small,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
     },
     sectionHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         marginBottom: Spacing.lg,
     },
-    sectionIcon: {
+    sectionIconBg: {
         width: 32,
         height: 32,
-        borderRadius: 16,
-        backgroundColor: Colors.errorBg,
+        borderRadius: BorderRadius.sm,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: Spacing.sm,
+        marginRight: Spacing.md,
     },
     sectionTitle: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
-        color: Colors.gray800,
+        color: Colors.text,
     },
-    inputWrapper: {
+    roleRow: {
         flexDirection: 'row',
+        gap: Spacing.md,
+    },
+    roleCardWrapper: {
+        flex: 1,
+    },
+    roleCard: {
+        borderRadius: BorderRadius.lg,
+        padding: Spacing.lg,
         alignItems: 'center',
-        backgroundColor: Colors.gray50,
-        borderRadius: BorderRadius.md,
-        marginBottom: Spacing.md,
-        borderWidth: 2,
+        borderWidth: 1.5,
+        borderColor: Colors.border,
+        position: 'relative',
+    },
+    roleCardActive: {
         borderColor: 'transparent',
     },
-    inputWrapperFocused: {
-        borderColor: Colors.primary,
-        backgroundColor: Colors.white,
+    roleIconBg: {
+        width: 52,
+        height: 52,
+        borderRadius: BorderRadius.md,
+        backgroundColor: Colors.primaryMuted,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: Spacing.sm,
     },
-    inputIconContainer: {
-        paddingLeft: Spacing.lg,
-        paddingRight: Spacing.sm,
+    roleIconBgActive: {
+        backgroundColor: 'rgba(255,255,255,0.2)',
+    },
+    roleIconBgActiveAlt: {
+        backgroundColor: 'rgba(255,255,255,0.2)',
+    },
+    roleTitle: {
+        fontSize: Typography.body,
+        fontWeight: Typography.fontSemiBold,
+        color: Colors.text,
+    },
+    roleTitleActive: {
+        color: Colors.white,
+    },
+    roleSubtitle: {
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
+        marginTop: 2,
+    },
+    roleSubtitleActive: {
+        color: 'rgba(255,255,255,0.8)',
+    },
+    roleCheck: {
+        position: 'absolute',
+        top: Spacing.sm,
+        right: Spacing.sm,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        backgroundColor: Colors.primaryDark,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    inputContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Colors.bgInput,
+        borderRadius: BorderRadius.md,
+        marginBottom: Spacing.md,
+        borderWidth: 1.5,
+        borderColor: Colors.border,
+    },
+    inputFocused: {
+        borderColor: Colors.primary,
+        backgroundColor: Colors.surface,
+    },
+    inputIcon: {
+        marginLeft: Spacing.lg,
     },
     input: {
         flex: 1,
-        paddingVertical: Spacing.md,
-        paddingRight: Spacing.lg,
+        paddingVertical: Spacing.lg,
+        paddingHorizontal: Spacing.md,
         fontSize: Typography.body,
-        color: Colors.gray800,
+        color: Colors.text,
     },
-    registerButton: {
-        marginTop: Spacing.md,
+    eyeBtn: {
+        padding: Spacing.lg,
+    },
+    passwordHint: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.xs,
+        marginTop: Spacing.xs,
+    },
+    passwordHintText: {
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
+    },
+    registerBtn: {
         borderRadius: BorderRadius.md,
         overflow: 'hidden',
+        marginTop: Spacing.md,
         ...Shadows.glow,
     },
-    registerButtonDisabled: {
-        opacity: 0.7,
-    },
-    registerButtonGradient: {
+    registerBtnGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: Spacing.lg,
+        gap: Spacing.sm,
     },
-    registerButtonText: {
-        color: Colors.white,
+    registerBtnText: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
+        color: Colors.white,
+    },
+    loginRow: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: Spacing.xxl,
+    },
+    loginText: {
+        fontSize: Typography.body,
+        color: Colors.textSecondary,
     },
     loginLink: {
-        alignItems: 'center',
-        marginTop: Spacing.xl,
-        marginBottom: Spacing.xxxl,
-    },
-    loginLinkText: {
         fontSize: Typography.body,
-        color: Colors.gray500,
-    },
-    loginLinkBold: {
         fontWeight: Typography.fontBold,
         color: Colors.primary,
+    },
+    termsText: {
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
+        textAlign: 'center',
+        marginTop: Spacing.xl,
+        lineHeight: 18,
+    },
+    termsLink: {
+        color: Colors.accent,
     },
 });
 

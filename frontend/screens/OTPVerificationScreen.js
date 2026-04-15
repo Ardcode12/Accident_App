@@ -10,14 +10,16 @@ import {
     Dimensions,
     StatusBar,
     Keyboard,
+    Animated,
+    Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../context/ApiContext';
 import { useAuth } from '../context/AuthContext';
-import { Colors, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 const OTP_LENGTH = 6;
 
 const OTPVerificationScreen = ({ route, navigation }) => {
@@ -26,19 +28,62 @@ const OTPVerificationScreen = ({ route, navigation }) => {
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
     const [loading, setLoading] = useState(false);
     const [resendLoading, setResendLoading] = useState(false);
-    const [countdown, setCountdown] = useState(180); // 3 minutes in seconds
+    const [countdown, setCountdown] = useState(180);
     const [canResend, setCanResend] = useState(false);
+    const [verificationSuccess, setVerificationSuccess] = useState(false);
     const inputRefs = useRef([]);
 
+    // Animations
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const slideAnim = useRef(new Animated.Value(30)).current;
+    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const glowAnim = useRef(new Animated.Value(0)).current;
+    const successScale = useRef(new Animated.Value(0)).current;
+    const successRotate = useRef(new Animated.Value(0)).current;
+    const orb1Anim = useRef(new Animated.Value(0)).current;
+    const orb2Anim = useRef(new Animated.Value(0)).current;
+
     useEffect(() => {
-        // Focus first input on mount
-        if (inputRefs.current[0]) {
-            inputRefs.current[0].focus();
-        }
+        Animated.parallel([
+            Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+            Animated.spring(slideAnim, { toValue: 0, friction: 8, useNativeDriver: true }),
+        ]).start();
+
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulseAnim, { toValue: 1.15, duration: 1500, useNativeDriver: true }),
+                Animated.timing(pulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
+            ])
+        ).start();
+
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(glowAnim, { toValue: 1, duration: 2500, useNativeDriver: true }),
+                Animated.timing(glowAnim, { toValue: 0, duration: 2500, useNativeDriver: true }),
+            ])
+        ).start();
+
+        // Orbs
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(orb1Anim, { toValue: 1, duration: 8000, useNativeDriver: true }),
+                Animated.timing(orb1Anim, { toValue: 0, duration: 8000, useNativeDriver: true }),
+            ])
+        ).start();
+
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(orb2Anim, { toValue: 1, duration: 10000, useNativeDriver: true }),
+                Animated.timing(orb2Anim, { toValue: 0, duration: 10000, useNativeDriver: true }),
+            ])
+        ).start();
+
+        setTimeout(() => {
+            inputRefs.current[0]?.focus();
+        }, 400);
     }, []);
 
     useEffect(() => {
-        // Countdown timer
         if (countdown > 0) {
             const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
             return () => clearTimeout(timer);
@@ -47,6 +92,15 @@ const OTPVerificationScreen = ({ route, navigation }) => {
         }
     }, [countdown]);
 
+    useEffect(() => {
+        if (verificationSuccess) {
+            Animated.parallel([
+                Animated.spring(successScale, { toValue: 1, friction: 4, useNativeDriver: true }),
+                Animated.timing(successRotate, { toValue: 1, duration: 600, useNativeDriver: true }),
+            ]).start();
+        }
+    }, [verificationSuccess]);
+
     const formatTime = (seconds) => {
         const mins = Math.floor(seconds / 60);
         const secs = seconds % 60;
@@ -54,37 +108,28 @@ const OTPVerificationScreen = ({ route, navigation }) => {
     };
 
     const handleOtpChange = (value, index) => {
-        // Only allow numbers
         if (value && !/^\d+$/.test(value)) return;
 
         const newOtp = [...otp];
-
-        // Handle paste
         if (value.length > 1) {
-            const pastedDigits = value.slice(0, OTP_LENGTH).split('');
-            pastedDigits.forEach((digit, i) => {
-                if (index + i < OTP_LENGTH) {
-                    newOtp[index + i] = digit;
-                }
+            const digits = value.slice(0, OTP_LENGTH).split('');
+            digits.forEach((d, i) => {
+                if (index + i < OTP_LENGTH) newOtp[index + i] = d;
             });
             setOtp(newOtp);
-
-            // Focus last filled input or last input
-            const nextIndex = Math.min(index + pastedDigits.length, OTP_LENGTH - 1);
-            inputRefs.current[nextIndex]?.focus();
+            const next = Math.min(index + digits.length, OTP_LENGTH - 1);
+            inputRefs.current[next]?.focus();
             return;
         }
 
         newOtp[index] = value;
         setOtp(newOtp);
 
-        // Auto-focus next input
         if (value && index < OTP_LENGTH - 1) {
             inputRefs.current[index + 1]?.focus();
         }
 
-        // Auto-submit when all digits entered
-        if (newOtp.every(d => d !== '') && newOtp.join('').length === OTP_LENGTH) {
+        if (newOtp.every((d) => d !== '') && newOtp.join('').length === OTP_LENGTH) {
             Keyboard.dismiss();
             handleVerify(newOtp.join(''));
         }
@@ -98,7 +143,7 @@ const OTPVerificationScreen = ({ route, navigation }) => {
 
     const handleVerify = async (otpCode = otp.join('')) => {
         if (otpCode.length !== OTP_LENGTH) {
-            Alert.alert('Error', 'Please enter the complete 6-digit OTP');
+            Alert.alert('Error', 'Please enter the complete 6-digit code');
             return;
         }
 
@@ -109,38 +154,25 @@ const OTPVerificationScreen = ({ route, navigation }) => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, otp_code: otpCode }),
             });
-
             const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || 'Verification failed');
 
-            if (!response.ok) {
-                throw new Error(data.detail || 'Verification failed');
-            }
-
-            // If from registration, complete the login to activate session
             if (fromRegistration) {
-                Alert.alert(
-                    '✅ Email Verified!',
-                    'Your email has been verified successfully. Welcome!',
-                    [{ 
-                        text: 'Continue', 
-                        onPress: async () => {
-                            const result = await completeLogin();
-                            if (!result.success) {
-                                navigation.replace('Login');
-                            }
-                        }
-                    }]
-                );
+                setVerificationSuccess(true);
+                setTimeout(async () => {
+                    const result = await completeLogin();
+                    if (!result.success) {
+                        Alert.alert('Error', 'Failed to complete login');
+                        navigation.replace('Login');
+                    }
+                }, 1800);
             } else {
-                // If not from registration (e.g., from profile), just go back
-                Alert.alert(
-                    '✅ Email Verified!',
-                    'Your email has been verified successfully.',
-                    [{ text: 'OK', onPress: () => navigation.goBack() }]
-                );
+                Alert.alert('Verified!', 'Email verified successfully.', [
+                    { text: 'OK', onPress: () => navigation.goBack() },
+                ]);
             }
         } catch (error) {
-            Alert.alert('Verification Failed', error.message);
+            Alert.alert('Failed', error.message);
             setOtp(['', '', '', '', '', '']);
             inputRefs.current[0]?.focus();
         } finally {
@@ -156,14 +188,10 @@ const OTPVerificationScreen = ({ route, navigation }) => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email }),
             });
-
             const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || 'Failed to resend');
 
-            if (!response.ok) {
-                throw new Error(data.detail || 'Failed to resend OTP');
-            }
-
-            Alert.alert('OTP Sent', 'A new verification code has been sent to your email.');
+            Alert.alert('Sent!', 'A new code has been sent to your email.');
             setCountdown(180);
             setCanResend(false);
             setOtp(['', '', '', '', '', '']);
@@ -175,136 +203,203 @@ const OTPVerificationScreen = ({ route, navigation }) => {
         }
     };
 
+    const progress = ((180 - countdown) / 180) * 100;
+
+    const spin = successRotate.interpolate({
+        inputRange: [0, 1],
+        outputRange: ['0deg', '360deg'],
+    });
+
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={Colors.primary} />
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-            {/* Header with Gradient */}
-            <LinearGradient
-                colors={[Colors.primary, Colors.primaryDark, '#7F1D1D']}
-                style={styles.headerGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-            >
-                <View style={styles.decorCircle} />
+            {/* Background */}
+            <View style={styles.bgContainer}>
+                <LinearGradient colors={['#0F0F14', '#16161D', '#0F0F14']} style={StyleSheet.absoluteFill} />
+                <Animated.View
+                    style={[
+                        styles.orb,
+                        styles.orb1,
+                        {
+                            transform: [{ translateY: orb1Anim.interpolate({ inputRange: [0, 1], outputRange: [0, -20] }) }],
+                            opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.55] }),
+                        },
+                    ]}
+                />
+                <Animated.View
+                    style={[
+                        styles.orb,
+                        styles.orb2,
+                        {
+                            transform: [{ translateX: orb2Anim.interpolate({ inputRange: [0, 1], outputRange: [0, 25] }) }],
+                            opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.4] }),
+                        },
+                    ]}
+                />
+            </View>
 
+            {/* Success Overlay */}
+            {verificationSuccess && (
+                <View style={styles.successOverlay}>
+                    <LinearGradient colors={Gradients.success} style={styles.successGradient}>
+                        <Animated.View
+                            style={[
+                                styles.successContent,
+                                {
+                                    transform: [{ scale: successScale }, { rotate: spin }],
+                                },
+                            ]}
+                        >
+                            <View style={styles.successIconRing}>
+                                <Ionicons name="checkmark" size={60} color={Colors.white} />
+                            </View>
+                        </Animated.View>
+                        <Animated.View style={{ opacity: successScale }}>
+                            <Text style={styles.successTitle}>Verified!</Text>
+                            <Text style={styles.successSubtitle}>Welcome to EmergencyLink</Text>
+                            <ActivityIndicator color={Colors.white} size="small" style={{ marginTop: 24 }} />
+                            <Text style={styles.successRedirect}>Setting up your account...</Text>
+                        </Animated.View>
+                    </LinearGradient>
+                </View>
+            )}
+
+            {/* Header */}
+            <View style={styles.header}>
                 <TouchableOpacity
-                    style={styles.backButton}
-                    onPress={() => {
-                        if (navigation.canGoBack()) {
-                            navigation.goBack();
-                        } else {
-                            navigation.replace('Login');
-                        }
-                    }}
+                    style={styles.backBtn}
+                    onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('Login'))}
                 >
-                    <Ionicons name="arrow-back" size={24} color="#fff" />
+                    <Ionicons name="arrow-back" size={24} color={Colors.text} />
                 </TouchableOpacity>
+            </View>
 
-                <View style={styles.iconContainer}>
-                    <View style={styles.iconOuter}>
-                        <Ionicons name="mail" size={40} color="#fff" />
+            <Animated.View
+                style={[
+                    styles.content,
+                    {
+                        opacity: fadeAnim,
+                        transform: [{ translateY: slideAnim }],
+                    },
+                ]}
+            >
+                {/* Icon */}
+                <View style={styles.iconSection}>
+                    <View style={styles.iconWrapper}>
+                        <Animated.View
+                            style={[
+                                styles.iconGlow,
+                                {
+                                    transform: [{ scale: pulseAnim }],
+                                    opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.6] }),
+                                },
+                            ]}
+                        />
+                        <LinearGradient colors={Gradients.primary} style={styles.iconBg}>
+                            <Ionicons name="mail-open" size={28} color={Colors.white} />
+                        </LinearGradient>
                     </View>
+                    <Text style={styles.title}>Check Your Email</Text>
+                    <Text style={styles.subtitle}>We sent a verification code to</Text>
+                    <Text style={styles.email}>{email}</Text>
                 </View>
 
-                <Text style={styles.headerTitle}>Verify Your Email</Text>
-                <Text style={styles.headerSubtitle}>
-                    We've sent a 6-digit code to
-                </Text>
-                <Text style={styles.emailText}>{email}</Text>
-            </LinearGradient>
+                {/* OTP Card */}
+                <View style={styles.otpCard}>
+                    <LinearGradient colors={Gradients.glass} style={styles.otpCardGradient}>
+                        <Text style={styles.otpLabel}>Enter 6-digit code</Text>
 
-            <View style={styles.content}>
-                {/* OTP Input */}
-                <View style={styles.otpContainer}>
-                    <Text style={styles.otpLabel}>Enter Verification Code</Text>
-                    <View style={styles.otpInputs}>
-                        {otp.map((digit, index) => (
-                            <TextInput
-                                key={index}
-                                ref={ref => inputRefs.current[index] = ref}
-                                style={[
-                                    styles.otpInput,
-                                    digit ? styles.otpInputFilled : {},
-                                ]}
-                                value={digit}
-                                onChangeText={(value) => handleOtpChange(value, index)}
-                                onKeyPress={(e) => handleKeyPress(e, index)}
-                                keyboardType="number-pad"
-                                maxLength={1}
-                                selectTextOnFocus
-                            />
-                        ))}
-                    </View>
+                        <View style={styles.otpRow}>
+                            {otp.map((digit, index) => (
+                                <TextInput
+                                    key={index}
+                                    ref={(ref) => (inputRefs.current[index] = ref)}
+                                    style={[styles.otpInput, digit && styles.otpInputFilled]}
+                                    value={digit}
+                                    onChangeText={(v) => handleOtpChange(v, index)}
+                                    onKeyPress={(e) => handleKeyPress(e, index)}
+                                    keyboardType="number-pad"
+                                    maxLength={1}
+                                    selectTextOnFocus
+                                />
+                            ))}
+                        </View>
 
-                    {/* Timer */}
-                    <View style={styles.timerContainer}>
-                        {countdown > 0 ? (
-                            <View style={styles.timerRow}>
-                                <Ionicons name="time-outline" size={16} color={Colors.gray500} />
-                                <Text style={styles.timerText}>
-                                    Code expires in <Text style={styles.timerHighlight}>{formatTime(countdown)}</Text>
-                                </Text>
+                        {/* Progress */}
+                        <View style={styles.progressSection}>
+                            <View style={styles.progressBg}>
+                                <Animated.View
+                                    style={[
+                                        styles.progressFill,
+                                        {
+                                            width: `${100 - progress}%`,
+                                            opacity: glowAnim.interpolate({
+                                                inputRange: [0, 1],
+                                                outputRange: [0.8, 1],
+                                            }),
+                                        },
+                                    ]}
+                                />
                             </View>
-                        ) : (
-                            <Text style={styles.expiredText}>Code has expired</Text>
-                        )}
-                    </View>
+                            {countdown > 0 ? (
+                                <View style={styles.timerRow}>
+                                    <Ionicons name="time-outline" size={14} color={Colors.textMuted} />
+                                    <Text style={styles.timerText}>
+                                        Expires in <Text style={styles.timerBold}>{formatTime(countdown)}</Text>
+                                    </Text>
+                                </View>
+                            ) : (
+                                <Text style={styles.expiredText}>Code expired</Text>
+                            )}
+                        </View>
+                    </LinearGradient>
                 </View>
 
                 {/* Verify Button */}
                 <TouchableOpacity
-                    style={[styles.verifyButton, loading && styles.buttonDisabled]}
+                    style={styles.verifyBtn}
                     onPress={() => handleVerify()}
                     disabled={loading || otp.join('').length !== OTP_LENGTH}
-                    activeOpacity={0.8}
+                    activeOpacity={0.85}
                 >
                     <LinearGradient
-                        colors={loading ? [Colors.gray400, Colors.gray500] : [Colors.primary, Colors.primaryDark]}
-                        style={styles.verifyButtonGradient}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
+                        colors={loading ? ['#3D3D52', '#2D2D3D'] : Gradients.primary}
+                        style={styles.verifyBtnGradient}
                     >
                         {loading ? (
-                            <ActivityIndicator color="#fff" size="small" />
+                            <ActivityIndicator color={Colors.white} size="small" />
                         ) : (
                             <>
-                                <Text style={styles.verifyButtonText}>Verify Email</Text>
-                                <Ionicons name="checkmark-circle" size={20} color="#fff" style={{ marginLeft: 8 }} />
+                                <Text style={styles.verifyBtnText}>Verify Code</Text>
+                                <Ionicons name="checkmark-circle" size={20} color={Colors.white} />
                             </>
                         )}
                     </LinearGradient>
                 </TouchableOpacity>
 
-                {/* Resend OTP */}
-                <View style={styles.resendContainer}>
-                    <Text style={styles.resendText}>Didn't receive the code?</Text>
+                {/* Resend */}
+                <View style={styles.resendRow}>
+                    <Text style={styles.resendText}>Didn't receive the code? </Text>
                     {canResend ? (
-                        <TouchableOpacity
-                            onPress={handleResend}
-                            disabled={resendLoading}
-                        >
+                        <TouchableOpacity onPress={handleResend} disabled={resendLoading}>
                             {resendLoading ? (
                                 <ActivityIndicator color={Colors.primary} size="small" />
                             ) : (
-                                <Text style={styles.resendLink}>Resend OTP</Text>
+                                <Text style={styles.resendLink}>Resend</Text>
                             )}
                         </TouchableOpacity>
                     ) : (
-                        <Text style={styles.resendWait}>
-                            Resend in {formatTime(countdown)}
-                        </Text>
+                        <Text style={styles.resendWait}>Resend in {formatTime(countdown)}</Text>
                     )}
                 </View>
 
-                {/* Help Text */}
-                <View style={styles.helpContainer}>
-                    <Ionicons name="information-circle" size={20} color={Colors.secondary} />
-                    <Text style={styles.helpText}>
-                        Check your spam folder if you don't see the email in your inbox.
-                    </Text>
+                {/* Help */}
+                <View style={styles.helpCard}>
+                    <Ionicons name="information-circle" size={18} color={Colors.accent} />
+                    <Text style={styles.helpText}>Check your spam folder if you don't see the email.</Text>
                 </View>
-            </View>
+            </Animated.View>
         </View>
     );
 };
@@ -312,155 +407,226 @@ const OTPVerificationScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.background,
+        backgroundColor: Colors.bg,
     },
-    headerGradient: {
-        paddingTop: Spacing.huge,
-        paddingBottom: Spacing.xxl,
-        paddingHorizontal: Spacing.xl,
-        borderBottomLeftRadius: BorderRadius.xxl,
-        borderBottomRightRadius: BorderRadius.xxl,
-        overflow: 'hidden',
-        alignItems: 'center',
+    bgContainer: {
+        ...StyleSheet.absoluteFillObject,
     },
-    decorCircle: {
+    orb: {
         position: 'absolute',
+        borderRadius: 999,
+    },
+    orb1: {
+        width: 280,
+        height: 280,
+        backgroundColor: Colors.primary,
+        top: -80,
+        right: -80,
+    },
+    orb2: {
         width: 200,
         height: 200,
-        borderRadius: 100,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        top: -80,
-        right: -60,
+        backgroundColor: Colors.accent,
+        bottom: 100,
+        left: -80,
     },
-    backButton: {
-        position: 'absolute',
-        top: Spacing.huge,
-        left: Spacing.xl,
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    successOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        zIndex: 100,
+    },
+    successGradient: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: Spacing.xl,
+    },
+    successContent: {
+        marginBottom: Spacing.xl,
+    },
+    successIconRing: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: 'rgba(255,255,255,0.2)',
         justifyContent: 'center',
         alignItems: 'center',
     },
-    iconContainer: {
-        marginBottom: Spacing.lg,
-    },
-    iconOuter: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    headerTitle: {
-        fontSize: Typography.h3,
+    successTitle: {
+        fontSize: Typography.h2,
         fontWeight: Typography.fontBold,
         color: Colors.white,
-        marginBottom: Spacing.xs,
+        textAlign: 'center',
     },
-    headerSubtitle: {
-        fontSize: Typography.body,
-        color: 'rgba(255, 255, 255, 0.8)',
-    },
-    emailText: {
+    successSubtitle: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
-        color: Colors.white,
+        color: 'rgba(255,255,255,0.9)',
+        textAlign: 'center',
         marginTop: Spacing.xs,
+    },
+    successRedirect: {
+        fontSize: Typography.caption,
+        color: 'rgba(255,255,255,0.7)',
+        marginTop: Spacing.sm,
+        textAlign: 'center',
+    },
+    header: {
+        paddingTop: Platform.OS === 'ios' ? 60 : 45,
+        paddingHorizontal: Spacing.xl,
+        paddingBottom: Spacing.md,
+    },
+    backBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: BorderRadius.md,
+        backgroundColor: Colors.glass,
+        borderWidth: 1,
+        borderColor: Colors.glassBorder,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     content: {
         flex: 1,
-        padding: Spacing.xl,
+        paddingHorizontal: Spacing.xl,
     },
-    otpContainer: {
-        backgroundColor: Colors.white,
+    iconSection: {
+        alignItems: 'center',
+        marginBottom: Spacing.xxl,
+    },
+    iconWrapper: {
+        position: 'relative',
+        marginBottom: Spacing.lg,
+    },
+    iconGlow: {
+        position: 'absolute',
+        width: 80,
+        height: 80,
+        borderRadius: 24,
+        backgroundColor: Colors.primary,
+        top: -12,
+        left: -12,
+    },
+    iconBg: {
+        width: 56,
+        height: 56,
+        borderRadius: 16,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    title: {
+        fontSize: Typography.h3,
+        fontWeight: Typography.fontBold,
+        color: Colors.text,
+    },
+    subtitle: {
+        fontSize: Typography.body,
+        color: Colors.textSecondary,
+        marginTop: Spacing.xs,
+    },
+    email: {
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
+        color: Colors.primary,
+        marginTop: Spacing.xs,
+    },
+    otpCard: {
         borderRadius: BorderRadius.lg,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Colors.glassBorder,
+        marginBottom: Spacing.xl,
+    },
+    otpCardGradient: {
         padding: Spacing.xl,
-        marginTop: Spacing.lg,
-        ...Shadows.medium,
     },
     otpLabel: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontSemiBold,
-        color: Colors.gray700,
+        fontWeight: Typography.fontMedium,
+        color: Colors.textSecondary,
         textAlign: 'center',
         marginBottom: Spacing.lg,
     },
-    otpInputs: {
+    otpRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         gap: Spacing.sm,
     },
     otpInput: {
-        width: (width - Spacing.xl * 2 - Spacing.xl * 2 - Spacing.sm * 5) / 6,
-        height: 56,
+        width: (width - Spacing.xl * 4 - Spacing.sm * 5) / 6,
+        height: 58,
         borderRadius: BorderRadius.md,
         borderWidth: 2,
-        borderColor: Colors.gray200,
-        backgroundColor: Colors.gray50,
+        borderColor: Colors.border,
+        backgroundColor: Colors.bgInput,
         fontSize: Typography.h4,
         fontWeight: Typography.fontBold,
         textAlign: 'center',
-        color: Colors.gray800,
+        color: Colors.text,
     },
     otpInputFilled: {
         borderColor: Colors.primary,
-        backgroundColor: Colors.errorBg,
+        backgroundColor: Colors.surface,
     },
-    timerContainer: {
+    progressSection: {
         marginTop: Spacing.lg,
-        alignItems: 'center',
+    },
+    progressBg: {
+        height: 4,
+        backgroundColor: Colors.surface,
+        borderRadius: 2,
+        overflow: 'hidden',
+        marginBottom: Spacing.md,
+    },
+    progressFill: {
+        height: '100%',
+        backgroundColor: Colors.primary,
+        borderRadius: 2,
     },
     timerRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         gap: Spacing.xs,
     },
     timerText: {
-        fontSize: Typography.bodySmall,
-        color: Colors.gray500,
+        fontSize: Typography.caption,
+        color: Colors.textMuted,
     },
-    timerHighlight: {
+    timerBold: {
         fontWeight: Typography.fontBold,
         color: Colors.primary,
     },
     expiredText: {
-        fontSize: Typography.bodySmall,
+        fontSize: Typography.caption,
         color: Colors.error,
         fontWeight: Typography.fontMedium,
+        textAlign: 'center',
     },
-    verifyButton: {
-        marginTop: Spacing.xl,
+    verifyBtn: {
         borderRadius: BorderRadius.md,
         overflow: 'hidden',
         ...Shadows.glow,
     },
-    buttonDisabled: {
-        opacity: 0.6,
-    },
-    verifyButtonGradient: {
+    verifyBtnGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: Spacing.lg,
+        gap: Spacing.sm,
     },
-    verifyButtonText: {
-        color: Colors.white,
+    verifyBtnText: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
+        color: Colors.white,
     },
-    resendContainer: {
+    resendRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: Spacing.xl,
-        gap: Spacing.xs,
+        marginTop: Spacing.xxl,
     },
     resendText: {
         fontSize: Typography.body,
-        color: Colors.gray500,
+        color: Colors.textSecondary,
     },
     resendLink: {
         fontSize: Typography.body,
@@ -469,21 +635,23 @@ const styles = StyleSheet.create({
     },
     resendWait: {
         fontSize: Typography.body,
-        color: Colors.gray400,
+        color: Colors.textMuted,
     },
-    helpContainer: {
+    helpCard: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        backgroundColor: Colors.infoBg,
+        backgroundColor: Colors.accentMuted,
         padding: Spacing.md,
         borderRadius: BorderRadius.md,
         marginTop: Spacing.xl,
         gap: Spacing.sm,
+        borderWidth: 1,
+        borderColor: 'rgba(29, 209, 161, 0.2)',
     },
     helpText: {
         flex: 1,
         fontSize: Typography.bodySmall,
-        color: Colors.secondary,
+        color: Colors.accent,
         lineHeight: 18,
     },
 });

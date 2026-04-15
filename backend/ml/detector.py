@@ -22,6 +22,7 @@ import sys
 import argparse
 import json
 import time
+import threading
 import requests
 
 # Try to import TensorFlow or TFLite
@@ -39,11 +40,11 @@ except ImportError:
 import cv2
 
 # ─── Configuration ───
-DEFAULT_STREAM_URL = "http://10.61.77.175:8080/video"  # IP Webcam default on hotspot
+DEFAULT_STREAM_URL = "http://10.217.39.95:8080/video"  # IP Webcam default on hotspot
 DEFAULT_BACKEND_URL = "http://localhost:8000"
 CONFIDENCE_THRESHOLD = 0.7
 COOLDOWN_SECONDS = 30
-INFERENCE_INTERVAL = 0.5  # seconds between inferences
+INFERENCE_INTERVAL = 0.3  # seconds between inferences
 
 # Image size expected by the model
 IMG_SIZE = (224, 224)
@@ -142,6 +143,59 @@ class AccidentDetector:
         }
 
 
+class FrameGrabber:
+    """Threaded frame grabber — always keeps the latest frame, discards old ones.
+    Solves the OpenCV buffer lag issue with IP Webcam streams."""
+
+    def __init__(self, stream_url):
+        self.stream_url = stream_url
+        self.cap = cv2.VideoCapture(stream_url)
+        # Try to minimize internal buffer
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        self.frame = None
+        self.ret = False
+        self.lock = threading.Lock()
+        self.stopped = False
+        self.thread = threading.Thread(target=self._grab_loop, daemon=True)
+        self.thread.start()
+
+    def _grab_loop(self):
+        """Continuously read frames, keeping only the latest."""
+        while not self.stopped:
+            ret, frame = self.cap.read()
+            with self.lock:
+                self.ret = ret
+                self.frame = frame
+            if not ret:
+                time.sleep(0.1)  # Brief pause before retry on failure
+
+    def read(self):
+        """Return the latest frame (non-blocking)."""
+        with self.lock:
+            return self.ret, self.frame.copy() if self.frame is not None else None
+
+    def isOpened(self):
+        return self.cap.isOpened()
+
+    def release(self):
+        self.stopped = True
+        self.thread.join(timeout=2)
+        self.cap.release()
+
+    def reconnect(self, stream_url=None):
+        """Reconnect to a (possibly new) stream."""
+        self.stopped = True
+        self.thread.join(timeout=2)
+        self.cap.release()
+        if stream_url:
+            self.stream_url = stream_url
+        self.cap = cv2.VideoCapture(self.stream_url)
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        self.stopped = False
+        self.thread = threading.Thread(target=self._grab_loop, daemon=True)
+        self.thread.start()
+
+
 def get_latest_location(backend_url):
     """Fetch latest GPS location from backend (sent by mobile app)."""
     try:
@@ -190,11 +244,11 @@ def run_detection(stream_url, backend_url, model_type):
     # Load model
     detector = AccidentDetector(model_type)
 
-    # Connect to video stream
+    # Connect to video stream using threaded grabber (eliminates buffer lag)
     print(f"\nConnecting to video stream: {stream_url}")
-    cap = cv2.VideoCapture(stream_url)
+    grabber = FrameGrabber(stream_url)
 
-    if not cap.isOpened():
+    if not grabber.isOpened():
         print("❌ ERROR: Cannot connect to video stream!")
         print("  Make sure:")
         print("  1. IP Webcam app is running on your phone")
@@ -202,7 +256,10 @@ def run_detection(stream_url, backend_url, model_type):
         print(f"  3. Stream URL is correct: {stream_url}")
         return
 
-    print("✅ Connected to video stream!")
+    # Wait briefly for the grabber thread to fetch the first frame
+    time.sleep(1)
+
+    print("✅ Connected to video stream (threaded grabber — zero buffer lag)!")
     print("\nStarting detection... (Press Ctrl+C to stop)\n")
 
     last_alert_time = 0
@@ -210,17 +267,17 @@ def run_detection(stream_url, backend_url, model_type):
 
     try:
         while True:
-            ret, frame = cap.read()
-            if not ret:
+            ret, frame = grabber.read()
+            if not ret or frame is None:
                 print("⚠️ Lost video stream, reconnecting...")
-                cap.release()
                 time.sleep(2)
-                cap = cv2.VideoCapture(stream_url)
+                grabber.reconnect(stream_url)
+                time.sleep(1)  # Wait for first frame
                 continue
 
             frame_count += 1
 
-            # Run prediction
+            # Run prediction on the LATEST frame (no buffer lag)
             result = detector.predict(frame)
             pred_class = result["class"]
             confidence = result["confidence"]
@@ -253,13 +310,13 @@ def run_detection(stream_url, backend_url, model_type):
                     remaining = int(COOLDOWN_SECONDS - (current_time - last_alert_time))
                     print(f"  ⏱️ Cooldown active ({remaining}s remaining)")
 
-            # Wait before next inference
+            # Small delay to control inference rate
             time.sleep(INFERENCE_INTERVAL)
 
     except KeyboardInterrupt:
         print("\n\n🛑 Detection stopped by user")
     finally:
-        cap.release()
+        grabber.release()
         print("Camera released. Goodbye!")
 
 

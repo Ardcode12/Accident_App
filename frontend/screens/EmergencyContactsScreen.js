@@ -6,8 +6,12 @@ import {
     ScrollView,
     TouchableOpacity,
     Linking,
+    StatusBar,
+    Platform,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
 const EMERGENCY_CONTACTS = [
     {
@@ -15,7 +19,8 @@ const EMERGENCY_CONTACTS = [
         name: 'Emergency Services',
         number: '112',
         icon: 'alert-circle',
-        color: '#DC2626',
+        color: Colors.error,
+        gradient: Gradients.error,
         description: 'National Emergency Number',
     },
     {
@@ -23,7 +28,8 @@ const EMERGENCY_CONTACTS = [
         name: 'Ambulance',
         number: '108',
         icon: 'medical',
-        color: '#22C55E',
+        color: Colors.success,
+        gradient: Gradients.success,
         description: 'Medical Emergency',
     },
     {
@@ -31,7 +37,8 @@ const EMERGENCY_CONTACTS = [
         name: 'Police',
         number: '100',
         icon: 'shield',
-        color: '#3B82F6',
+        color: Colors.info,
+        gradient: ['#60A5FA', '#3B82F6'],
         description: 'Law Enforcement',
     },
     {
@@ -39,7 +46,8 @@ const EMERGENCY_CONTACTS = [
         name: 'Fire Department',
         number: '101',
         icon: 'flame',
-        color: '#F97316',
+        color: '#FB923C',
+        gradient: ['#FB923C', '#F97316'],
         description: 'Fire Emergency',
     },
     {
@@ -48,6 +56,7 @@ const EMERGENCY_CONTACTS = [
         number: '1091',
         icon: 'woman',
         color: '#EC4899',
+        gradient: ['#EC4899', '#DB2777'],
         description: 'Women Safety',
     },
     {
@@ -55,7 +64,8 @@ const EMERGENCY_CONTACTS = [
         name: 'Road Accident',
         number: '1073',
         icon: 'car',
-        color: '#6366F1',
+        color: Colors.accent,
+        gradient: Gradients.accent,
         description: 'Highway Helpline',
     },
 ];
@@ -66,158 +76,186 @@ const EmergencyContactsScreen = () => {
     };
 
     return (
-        <ScrollView style={styles.container}>
-            {/* Header Info */}
-            <View style={styles.headerCard}>
-                <View style={styles.headerIcon}>
-                    <Ionicons name="call" size={30} color="#DC2626" />
-                </View>
-                <Text style={styles.headerTitle}>Emergency Contacts</Text>
-                <Text style={styles.headerDesc}>
-                    Quick access to emergency services. Tap to call immediately.
-                </Text>
-            </View>
+        <View style={styles.container}>
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-            {/* Emergency Contacts List */}
-            <View style={styles.contactsList}>
-                {EMERGENCY_CONTACTS.map((contact) => (
-                    <TouchableOpacity
-                        key={contact.id}
-                        style={styles.contactCard}
-                        onPress={() => callNumber(contact.number)}
-                    >
-                        <View style={[styles.contactIcon, { backgroundColor: `${contact.color}15` }]}>
-                            <Ionicons name={contact.icon} size={26} color={contact.color} />
-                        </View>
-                        <View style={styles.contactInfo}>
-                            <Text style={styles.contactName}>{contact.name}</Text>
-                            <Text style={styles.contactDesc}>{contact.description}</Text>
-                        </View>
-                        <View style={styles.callButton}>
-                            <Text style={[styles.contactNumber, { color: contact.color }]}>
-                                {contact.number}
-                            </Text>
-                            <Ionicons name="call" size={20} color={contact.color} />
-                        </View>
-                    </TouchableOpacity>
-                ))}
-            </View>
-
-            {/* Info Section */}
-            <View style={styles.infoSection}>
-                <View style={styles.infoCard}>
-                    <Ionicons name="information-circle" size={22} color="#3B82F6" />
-                    <Text style={styles.infoText}>
-                        These are standard Indian emergency numbers. The numbers may vary based on your location.
+            <ScrollView showsVerticalScrollIndicator={false}>
+                {/* Header Info */}
+                <View style={styles.headerCard}>
+                    <View style={styles.headerIconWrapper}>
+                        <LinearGradient colors={Gradients.primary} style={styles.headerIcon}>
+                            <Ionicons name="call" size={28} color={Colors.white} />
+                        </LinearGradient>
+                    </View>
+                    <Text style={styles.headerTitle}>Emergency Contacts</Text>
+                    <Text style={styles.headerDesc}>
+                        Quick access to emergency services. Tap to call immediately.
                     </Text>
                 </View>
-            </View>
 
-            <View style={{ height: 30 }} />
-        </ScrollView>
+                {/* Emergency Contacts List */}
+                <View style={styles.contactsList}>
+                    {EMERGENCY_CONTACTS.map((contact) => (
+                        <TouchableOpacity
+                            key={contact.id}
+                            style={styles.contactCard}
+                            onPress={() => callNumber(contact.number)}
+                            activeOpacity={0.8}
+                        >
+                            {/* Side accent */}
+                            <View style={[styles.sideAccent, { backgroundColor: contact.color }]} />
+
+                            <View style={styles.contactContent}>
+                                <View style={[styles.contactIcon, { backgroundColor: `${contact.color}18` }]}>
+                                    <Ionicons name={contact.icon} size={24} color={contact.color} />
+                                </View>
+                                <View style={styles.contactInfo}>
+                                    <Text style={styles.contactName}>{contact.name}</Text>
+                                    <Text style={styles.contactDesc}>{contact.description}</Text>
+                                </View>
+                                <View style={styles.callButton}>
+                                    <Text style={[styles.contactNumber, { color: contact.color }]}>
+                                        {contact.number}
+                                    </Text>
+                                    <View style={[styles.callIconBg, { backgroundColor: `${contact.color}18` }]}>
+                                        <Ionicons name="call" size={16} color={contact.color} />
+                                    </View>
+                                </View>
+                            </View>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+
+                {/* Info Section */}
+                <View style={styles.infoSection}>
+                    <View style={styles.infoCard}>
+                        <Ionicons name="information-circle" size={20} color={Colors.info} />
+                        <Text style={styles.infoText}>
+                            These are standard Indian emergency numbers. The numbers may vary based on your location.
+                        </Text>
+                    </View>
+                </View>
+
+                <View style={{ height: Spacing.huge }} />
+            </ScrollView>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f5f5f5',
+        backgroundColor: Colors.bg,
     },
     headerCard: {
-        backgroundColor: '#fff',
-        margin: 20,
-        marginBottom: 10,
-        padding: 25,
-        borderRadius: 16,
+        backgroundColor: Colors.bgCard,
+        margin: Spacing.xl,
+        marginBottom: Spacing.md,
+        padding: Spacing.xxl,
+        borderRadius: BorderRadius.lg,
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
+    },
+    headerIconWrapper: {
+        marginBottom: Spacing.lg,
     },
     headerIcon: {
         width: 60,
         height: 60,
-        borderRadius: 30,
-        backgroundColor: '#FEF2F2',
+        borderRadius: 20,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 15,
+        ...Shadows.glow,
     },
     headerTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#333',
-        marginBottom: 8,
+        fontSize: Typography.h4,
+        fontWeight: Typography.fontBold,
+        color: Colors.text,
+        marginBottom: Spacing.sm,
     },
     headerDesc: {
-        fontSize: 14,
-        color: '#666',
+        fontSize: Typography.body,
+        color: Colors.textSecondary,
         textAlign: 'center',
         lineHeight: 20,
     },
     contactsList: {
-        padding: 20,
-        paddingTop: 10,
+        paddingHorizontal: Spacing.xl,
+        paddingTop: Spacing.sm,
     },
     contactCard: {
         flexDirection: 'row',
+        backgroundColor: Colors.bgCard,
+        borderRadius: BorderRadius.lg,
+        marginBottom: Spacing.md,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
+    },
+    sideAccent: {
+        width: 4,
+    },
+    contactContent: {
+        flex: 1,
+        flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#fff',
-        borderRadius: 16,
-        padding: 18,
-        marginBottom: 12,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        padding: Spacing.lg,
     },
     contactIcon: {
-        width: 52,
-        height: 52,
-        borderRadius: 14,
+        width: 50,
+        height: 50,
+        borderRadius: BorderRadius.md,
         justifyContent: 'center',
         alignItems: 'center',
     },
     contactInfo: {
         flex: 1,
-        marginLeft: 15,
+        marginLeft: Spacing.md,
     },
     contactName: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#333',
+        fontSize: Typography.h6,
+        fontWeight: Typography.fontSemiBold,
+        color: Colors.text,
         marginBottom: 3,
     },
     contactDesc: {
-        fontSize: 13,
-        color: '#666',
+        fontSize: Typography.bodySmall,
+        color: Colors.textMuted,
     },
     callButton: {
         alignItems: 'center',
-        gap: 5,
+        gap: Spacing.xs,
     },
     contactNumber: {
-        fontSize: 18,
-        fontWeight: 'bold',
+        fontSize: Typography.h5,
+        fontWeight: Typography.fontBold,
+    },
+    callIconBg: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     infoSection: {
-        paddingHorizontal: 20,
+        paddingHorizontal: Spacing.xl,
+        marginTop: Spacing.sm,
     },
     infoCard: {
         flexDirection: 'row',
         alignItems: 'flex-start',
-        backgroundColor: '#EFF6FF',
-        borderRadius: 12,
-        padding: 15,
-        gap: 12,
+        backgroundColor: Colors.infoBg,
+        borderRadius: BorderRadius.md,
+        padding: Spacing.md,
+        gap: Spacing.md,
+        borderWidth: 1,
+        borderColor: 'rgba(96, 165, 250, 0.2)',
     },
     infoText: {
         flex: 1,
-        fontSize: 13,
-        color: '#3B82F6',
+        fontSize: Typography.bodySmall,
+        color: Colors.info,
         lineHeight: 18,
     },
 });

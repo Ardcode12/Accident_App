@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
@@ -6,6 +6,7 @@ from app.database import get_db
 from app.models.hospital import Hospital
 from app.schemas.hospital import HospitalCreate, HospitalResponse, NearbyHospitalResponse
 from app.services.hospital_service import find_nearby_hospitals, get_all_hospitals
+from app.services.osm_hospital_service import fetch_nearby_hospitals_osm
 
 
 router = APIRouter(prefix="/hospitals", tags=["Hospitals"])
@@ -13,26 +14,50 @@ router = APIRouter(prefix="/hospitals", tags=["Hospitals"])
 
 @router.get("", response_model=List[HospitalResponse])
 async def list_hospitals(db: AsyncSession = Depends(get_db)):
-    """Get all hospitals."""
+    """Get all hospitals from local database."""
     hospitals = await get_all_hospitals(db)
     return hospitals
 
 
-@router.get("/nearby", response_model=List[NearbyHospitalResponse])
+@router.get("/nearby")
 async def get_nearby_hospitals(
-    lat: float,
-    lng: float,
-    limit: int = 5,
-    db: AsyncSession = Depends(get_db)
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    limit: int = Query(10, ge=1, le=20),
+    radius: int = Query(10000, ge=1000, le=50000, description="Search radius in meters"),
+    source: str = Query("osm", description="Data source: 'osm' for real-time or 'db' for local database"),
+    db: AsyncSession = Depends(get_db),
 ):
-    """Get nearby hospitals sorted by distance."""
+    """
+    Get nearby hospitals sorted by distance.
+    
+    - source=osm (default): Fetches real-time data from OpenStreetMap (free, no API key)
+    - source=db: Uses locally stored hospitals from the database
+    """
+    if source == "osm":
+        # Fetch real hospitals from OpenStreetMap
+        hospitals = await fetch_nearby_hospitals_osm(lat, lng, radius_m=radius, limit=limit)
+        
+        if not hospitals:
+            # Fallback to database if OSM fails
+            print("OSM returned no results, falling back to database...")
+            return await _get_db_hospitals(db, lat, lng, limit)
+        
+        return hospitals
+    else:
+        # Use local database
+        return await _get_db_hospitals(db, lat, lng, limit)
+
+
+async def _get_db_hospitals(db: AsyncSession, lat: float, lng: float, limit: int):
+    """Helper to get hospitals from local database."""
     hospital_distances = await find_nearby_hospitals(db, lat, lng, limit)
     
     result = []
     for hospital, distance in hospital_distances:
-        hospital_data = NearbyHospitalResponse.model_validate(hospital)
-        hospital_data.distance_km = round(distance, 2)
-        result.append(hospital_data)
+        hospital_dict = HospitalResponse.model_validate(hospital).model_dump()
+        hospital_dict["distance_km"] = round(distance, 2)
+        result.append(NearbyHospitalResponse(**hospital_dict))
     
     return result
 

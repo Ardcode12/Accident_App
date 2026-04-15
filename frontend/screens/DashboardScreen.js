@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -9,6 +9,8 @@ import {
     Alert,
     Dimensions,
     StatusBar,
+    Animated,
+    Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +18,7 @@ import * as Location from 'expo-location';
 import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { API_URL } from '../context/ApiContext';
-import { Colors, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 import AlertCard from '../components/AlertCard';
 
 const { width } = Dimensions.get('window');
@@ -28,14 +30,32 @@ const DashboardScreen = ({ navigation }) => {
     const [refreshing, setRefreshing] = useState(false);
     const [locationEnabled, setLocationEnabled] = useState(false);
 
+    // Animations
+    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const glowAnim = useRef(new Animated.Value(0)).current;
+
     useEffect(() => {
+        // Pulse animation
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulseAnim, { toValue: 1.2, duration: 1000, useNativeDriver: true }),
+                Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
+            ])
+        ).start();
+
+        // Glow animation
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(glowAnim, { toValue: 1, duration: 2000, useNativeDriver: true }),
+                Animated.timing(glowAnim, { toValue: 0, duration: 2000, useNativeDriver: true }),
+            ])
+        ).start();
+
         requestLocationPermission();
     }, []);
 
     useEffect(() => {
-        if (token) {
-            fetchAccidents();
-        }
+        if (token) fetchAccidents();
     }, [token]);
 
     useEffect(() => {
@@ -51,10 +71,7 @@ const DashboardScreen = ({ navigation }) => {
                 setLocationEnabled(true);
                 startLocationTracking();
             } else {
-                Alert.alert(
-                    'Location Required',
-                    'Location permission is required to receive accident alerts.'
-                );
+                Alert.alert('Location Required', 'Location permission is required to receive accident alerts.');
             }
         } catch (error) {
             console.error('Location permission error:', error);
@@ -63,20 +80,12 @@ const DashboardScreen = ({ navigation }) => {
 
     const startLocationTracking = async () => {
         try {
-            const location = await Location.getCurrentPositionAsync({
-                accuracy: Location.Accuracy.High,
-            });
+            const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
             updateLocation(location.coords.latitude, location.coords.longitude);
 
             await Location.watchPositionAsync(
-                {
-                    accuracy: Location.Accuracy.Balanced,
-                    timeInterval: 30000,
-                    distanceInterval: 50,
-                },
-                (newLocation) => {
-                    updateLocation(newLocation.coords.latitude, newLocation.coords.longitude);
-                }
+                { accuracy: Location.Accuracy.Balanced, timeInterval: 30000, distanceInterval: 50 },
+                (newLocation) => updateLocation(newLocation.coords.latitude, newLocation.coords.longitude)
             );
         } catch (error) {
             console.error('Location tracking error:', error);
@@ -87,23 +96,14 @@ const DashboardScreen = ({ navigation }) => {
         if (!token) return;
         try {
             const response = await fetch(`${API_URL}/api/accidents/my-history`, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                },
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
             });
             if (!response.ok) {
-                console.warn('Failed to fetch accidents:', response.status);
                 setAccidents([]);
                 return;
             }
             const data = await response.json();
-            if (Array.isArray(data)) {
-                setAccidents(data);
-            } else {
-                console.warn('Unexpected response for accidents history:', data);
-                setAccidents([]);
-            }
+            setAccidents(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Fetch accidents error:', error);
         }
@@ -117,127 +117,138 @@ const DashboardScreen = ({ navigation }) => {
 
     const renderHeader = () => (
         <View style={styles.headerContainer}>
-            {/* Hero Section with Gradient */}
-            <LinearGradient
-                colors={[Colors.primary, Colors.primaryDark, '#7F1D1D']}
-                style={styles.heroGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-            >
-                {/* Decorative Circles */}
-                <View style={styles.decorCircle1} />
-                <View style={styles.decorCircle2} />
+            {/* Hero Section */}
+            <View style={styles.heroSection}>
+                <LinearGradient
+                    colors={['#1C1C26', '#16161D', '#0F0F14']}
+                    style={styles.heroBg}
+                />
 
-                {/* User Info Card */}
+                {/* Gradient accent at top */}
+                <LinearGradient
+                    colors={['rgba(255, 107, 107, 0.15)', 'transparent']}
+                    style={styles.heroAccent}
+                />
+
+                {/* User Info */}
                 <View style={styles.userSection}>
-                    <View style={styles.userInfo}>
-                        <View style={styles.avatarContainer}>
-                            <LinearGradient
-                                colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.1)']}
-                                style={styles.avatarGradient}
-                            >
+                    <View style={styles.userRow}>
+                        <View style={styles.avatarWrapper}>
+                            <LinearGradient colors={Gradients.primary} style={styles.avatar}>
                                 <Ionicons
                                     name={user?.user_type === 'ambulance_driver' ? 'medkit' : 'person'}
-                                    size={28}
-                                    color="#fff"
+                                    size={24}
+                                    color={Colors.white}
                                 />
                             </LinearGradient>
                         </View>
-                        <View style={styles.userDetails}>
+                        <View style={styles.userInfo}>
                             <Text style={styles.greeting}>Welcome back,</Text>
                             <Text style={styles.userName}>{user?.name || 'Driver'}</Text>
-                            <View style={styles.userTypeBadge}>
-                                <Ionicons
-                                    name={user?.user_type === 'ambulance_driver' ? 'medical' : 'car'}
-                                    size={12}
-                                    color="rgba(255,255,255,0.9)"
-                                />
-                                <Text style={styles.userTypeText}>
-                                    {user?.user_type === 'ambulance_driver' ? 'Ambulance Driver' : 'Volunteer'}
-                                </Text>
-                            </View>
                         </View>
+                        <TouchableOpacity style={styles.notifBtn}>
+                            <Ionicons name="notifications-outline" size={22} color={Colors.text} />
+                            {alertHistory.length > 0 && <View style={styles.notifDot} />}
+                        </TouchableOpacity>
                     </View>
 
-                    {/* Status Indicators */}
+                    {/* Role Badge */}
+                    <View style={styles.roleBadge}>
+                        <Ionicons
+                            name={user?.user_type === 'ambulance_driver' ? 'medical' : 'car'}
+                            size={14}
+                            color={Colors.primary}
+                        />
+                        <Text style={styles.roleText}>
+                            {user?.user_type === 'ambulance_driver' ? 'Ambulance Driver' : 'Volunteer Driver'}
+                        </Text>
+                    </View>
+
+                    {/* Status Row */}
                     <View style={styles.statusRow}>
                         <View style={[styles.statusBadge, isConnected && styles.statusBadgeActive]}>
+                            <Animated.View
+                                style={[
+                                    styles.statusPulse,
+                                    isConnected && styles.statusPulseActive,
+                                    {
+                                        transform: [{ scale: isConnected ? pulseAnim : 1 }],
+                                        opacity: isConnected ? glowAnim.interpolate({
+                                            inputRange: [0, 1],
+                                            outputRange: [0.5, 0],
+                                        }) : 0,
+                                    },
+                                ]}
+                            />
                             <View style={[styles.statusDot, isConnected && styles.statusDotActive]} />
-                            <Text style={styles.statusText}>
+                            <Text style={[styles.statusText, isConnected && styles.statusTextActive]}>
                                 {isConnected ? 'Online' : 'Offline'}
                             </Text>
                         </View>
-                        <View style={[styles.statusBadge, locationEnabled && styles.statusBadgeActive]}>
+
+                        <View style={[styles.statusBadge, locationEnabled && styles.statusBadgeGps]}>
                             <Ionicons
                                 name="location"
-                                size={12}
-                                color={locationEnabled ? '#4ADE80' : 'rgba(255,255,255,0.6)'}
+                                size={14}
+                                color={locationEnabled ? Colors.secondary : Colors.textMuted}
                             />
-                            <Text style={styles.statusText}>
+                            <Text style={[styles.statusText, locationEnabled && styles.statusTextGps]}>
                                 {locationEnabled ? 'GPS Active' : 'GPS Off'}
                             </Text>
                         </View>
                     </View>
                 </View>
-            </LinearGradient>
+            </View>
 
-            {/* Stats Cards - Floating Design */}
-            <View style={styles.statsContainer}>
+            {/* Stats Grid */}
+            <View style={styles.statsGrid}>
                 <View style={styles.statCard}>
-                    <View style={[styles.statIconContainer, { backgroundColor: Colors.successBg }]}>
-                        <Ionicons name="checkmark-circle" size={24} color={Colors.success} />
+                    <View style={[styles.statIcon, { backgroundColor: Colors.successBg }]}>
+                        <Ionicons name="checkmark-circle" size={22} color={Colors.success} />
                     </View>
-                    <Text style={styles.statNumber}>
-                        {Array.isArray(accidents) ? accidents.filter(a => a.status === 'completed').length : 0}
+                    <Text style={styles.statNum}>
+                        {Array.isArray(accidents) ? accidents.filter((a) => a.status === 'completed').length : 0}
                     </Text>
                     <Text style={styles.statLabel}>Completed</Text>
                 </View>
 
                 <View style={styles.statCard}>
-                    <View style={[styles.statIconContainer, { backgroundColor: Colors.warningBg }]}>
-                        <Ionicons name="time" size={24} color={Colors.warning} />
+                    <View style={[styles.statIcon, { backgroundColor: Colors.warningBg }]}>
+                        <Ionicons name="time" size={22} color={Colors.warning} />
                     </View>
-                    <Text style={styles.statNumber}>
-                        {Array.isArray(accidents) ? accidents.filter(a => a.status === 'accepted' || a.status === 'in_progress').length : 0}
+                    <Text style={styles.statNum}>
+                        {Array.isArray(accidents)
+                            ? accidents.filter((a) => a.status === 'accepted' || a.status === 'in_progress').length
+                            : 0}
                     </Text>
                     <Text style={styles.statLabel}>In Progress</Text>
                 </View>
 
                 <View style={styles.statCard}>
-                    <View style={[styles.statIconContainer, { backgroundColor: Colors.errorBg }]}>
-                        <Ionicons name="notifications" size={24} color={Colors.error} />
+                    <View style={[styles.statIcon, { backgroundColor: Colors.primaryMuted }]}>
+                        <Ionicons name="notifications" size={22} color={Colors.primary} />
                     </View>
-                    <Text style={styles.statNumber}>{alertHistory.length}</Text>
+                    <Text style={styles.statNum}>{alertHistory.length}</Text>
                     <Text style={styles.statLabel}>Alerts</Text>
                 </View>
             </View>
 
-            {/* Active Alert Banner */}
+            {/* Active Alert */}
             {activeAlert && (
                 <TouchableOpacity
                     style={styles.alertBanner}
                     onPress={() => navigation.navigate('AlertDetail', { accident: activeAlert })}
                     activeOpacity={0.9}
                 >
-                    <LinearGradient
-                        colors={[Colors.primary, Colors.primaryDark]}
-                        style={styles.alertBannerGradient}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                    >
-                        <View style={styles.alertPulse}>
-                            <View style={styles.alertPulseInner} />
+                    <LinearGradient colors={Gradients.primary} style={styles.alertGradient}>
+                        <View style={styles.alertIcon}>
+                            <Ionicons name="warning" size={22} color={Colors.white} />
                         </View>
-                        <View style={styles.alertIconContainer}>
-                            <Ionicons name="warning" size={24} color="#fff" />
+                        <View style={styles.alertContent}>
+                            <Text style={styles.alertTitle}>Emergency Alert!</Text>
+                            <Text style={styles.alertDesc}>Accident reported nearby. Tap to respond.</Text>
                         </View>
-                        <View style={styles.alertInfo}>
-                            <Text style={styles.alertTitle}>🚨 Emergency Alert!</Text>
-                            <Text style={styles.alertText}>
-                                Accident reported nearby. Tap to respond.
-                            </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.8)" />
+                        <Ionicons name="chevron-forward" size={22} color="rgba(255,255,255,0.7)" />
                     </LinearGradient>
                 </TouchableOpacity>
             )}
@@ -245,7 +256,7 @@ const DashboardScreen = ({ navigation }) => {
             {/* Section Header */}
             <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Response History</Text>
-                <TouchableOpacity style={styles.viewAllButton}>
+                <TouchableOpacity style={styles.viewAllBtn}>
                     <Text style={styles.viewAllText}>View All</Text>
                     <Ionicons name="arrow-forward" size={14} color={Colors.primary} />
                 </TouchableOpacity>
@@ -255,28 +266,23 @@ const DashboardScreen = ({ navigation }) => {
 
     const renderAccident = ({ item }) => (
         <View style={styles.cardWrapper}>
-            <AlertCard
-                accident={item}
-                onPress={() => navigation.navigate('AlertDetail', { accident: item })}
-            />
+            <AlertCard accident={item} onPress={() => navigation.navigate('AlertDetail', { accident: item })} />
         </View>
     );
 
     const renderEmpty = () => (
         <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconContainer}>
-                <Ionicons name="car-outline" size={48} color={Colors.gray300} />
+            <View style={styles.emptyIcon}>
+                <Ionicons name="car-outline" size={40} color={Colors.textMuted} />
             </View>
             <Text style={styles.emptyTitle}>No Response History</Text>
-            <Text style={styles.emptySubtitle}>
-                Your completed emergency responses will appear here
-            </Text>
+            <Text style={styles.emptyDesc}>Your completed emergency responses will appear here</Text>
         </View>
     );
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={Colors.primary} />
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
             <FlatList
                 data={accidents}
                 renderItem={renderAccident}
@@ -290,6 +296,7 @@ const DashboardScreen = ({ navigation }) => {
                         onRefresh={onRefresh}
                         tintColor={Colors.primary}
                         colors={[Colors.primary]}
+                        progressBackgroundColor={Colors.bgCard}
                     />
                 }
                 showsVerticalScrollIndicator={false}
@@ -301,87 +308,91 @@ const DashboardScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: Colors.background,
+        backgroundColor: Colors.bg,
     },
     listContent: {
-        paddingBottom: Spacing.xxxl,
+        paddingBottom: Spacing.huge,
     },
     headerContainer: {
         marginBottom: Spacing.lg,
     },
-    heroGradient: {
-        paddingTop: Spacing.huge,
-        paddingBottom: Spacing.xxxl + 40,
+    heroSection: {
+        paddingTop: Platform.OS === 'ios' ? 60 : 45,
+        paddingBottom: Spacing.xxl,
         paddingHorizontal: Spacing.xl,
-        borderBottomLeftRadius: BorderRadius.xxl,
-        borderBottomRightRadius: BorderRadius.xxl,
-        overflow: 'hidden',
+        position: 'relative',
     },
-    decorCircle1: {
+    heroBg: {
+        ...StyleSheet.absoluteFillObject,
+    },
+    heroAccent: {
         position: 'absolute',
-        width: 200,
+        top: 0,
+        left: 0,
+        right: 0,
         height: 200,
-        borderRadius: 100,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        top: -50,
-        right: -50,
     },
-    decorCircle2: {
-        position: 'absolute',
-        width: 150,
-        height: 150,
-        borderRadius: 75,
-        backgroundColor: 'rgba(255, 255, 255, 0.03)',
-        bottom: 20,
-        left: -30,
-    },
-    userSection: {
-        marginTop: Spacing.lg,
-    },
-    userInfo: {
+    userSection: {},
+    userRow: {
         flexDirection: 'row',
         alignItems: 'center',
     },
-    avatarContainer: {
-        marginRight: Spacing.lg,
+    avatarWrapper: {
+        marginRight: Spacing.md,
     },
-    avatarGradient: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
+    avatar: {
+        width: 52,
+        height: 52,
+        borderRadius: 16,
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 2,
-        borderColor: 'rgba(255,255,255,0.3)',
     },
-    userDetails: {
+    userInfo: {
         flex: 1,
     },
     greeting: {
         fontSize: Typography.bodySmall,
-        color: 'rgba(255, 255, 255, 0.7)',
-        marginBottom: 2,
+        color: Colors.textMuted,
     },
     userName: {
         fontSize: Typography.h4,
         fontWeight: Typography.fontBold,
-        color: Colors.white,
+        color: Colors.text,
     },
-    userTypeBadge: {
+    notifBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: BorderRadius.md,
+        backgroundColor: Colors.glass,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    notifDot: {
+        position: 'absolute',
+        top: 10,
+        right: 10,
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: Colors.primary,
+    },
+    roleBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: Spacing.xs,
-        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-        paddingHorizontal: Spacing.sm,
-        paddingVertical: 4,
-        borderRadius: BorderRadius.round,
         alignSelf: 'flex-start',
+        backgroundColor: Colors.primaryMuted,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.xs,
+        borderRadius: BorderRadius.full,
+        marginTop: Spacing.md,
+        gap: Spacing.xs,
     },
-    userTypeText: {
+    roleText: {
         fontSize: Typography.caption,
-        color: 'rgba(255, 255, 255, 0.9)',
-        marginLeft: 4,
         fontWeight: Typography.fontMedium,
+        color: Colors.primary,
     },
     statusRow: {
         flexDirection: 'row',
@@ -391,60 +402,84 @@ const styles = StyleSheet.create({
     statusBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: Colors.glass,
         paddingHorizontal: Spacing.md,
-        paddingVertical: Spacing.xs,
-        borderRadius: BorderRadius.round,
+        paddingVertical: Spacing.sm,
+        borderRadius: BorderRadius.full,
+        borderWidth: 1,
+        borderColor: Colors.border,
         gap: Spacing.xs,
     },
     statusBadgeActive: {
-        backgroundColor: 'rgba(74, 222, 128, 0.2)',
+        backgroundColor: Colors.successBg,
+        borderColor: 'rgba(52, 211, 153, 0.3)',
+    },
+    statusBadgeGps: {
+        backgroundColor: Colors.secondaryMuted,
+        borderColor: 'rgba(78, 205, 196, 0.3)',
+    },
+    statusPulse: {
+        position: 'absolute',
+        left: 12,
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        backgroundColor: Colors.success,
+    },
+    statusPulseActive: {
+        backgroundColor: Colors.success,
     },
     statusDot: {
         width: 8,
         height: 8,
         borderRadius: 4,
-        backgroundColor: 'rgba(255, 255, 255, 0.4)',
+        backgroundColor: Colors.textMuted,
     },
     statusDotActive: {
-        backgroundColor: '#4ADE80',
+        backgroundColor: Colors.success,
     },
     statusText: {
         fontSize: Typography.caption,
-        color: 'rgba(255, 255, 255, 0.9)',
+        color: Colors.textMuted,
         fontWeight: Typography.fontMedium,
     },
-    statsContainer: {
+    statusTextActive: {
+        color: Colors.success,
+    },
+    statusTextGps: {
+        color: Colors.secondary,
+    },
+    statsGrid: {
         flexDirection: 'row',
         marginHorizontal: Spacing.xl,
-        marginTop: -50,
         gap: Spacing.sm,
     },
     statCard: {
         flex: 1,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
         borderRadius: BorderRadius.lg,
         padding: Spacing.lg,
         alignItems: 'center',
-        ...Shadows.medium,
+        borderWidth: 1,
+        borderColor: Colors.border,
     },
-    statIconContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
+    statIcon: {
+        width: 44,
+        height: 44,
+        borderRadius: BorderRadius.md,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: Spacing.sm,
     },
-    statNumber: {
+    statNum: {
         fontSize: Typography.h4,
         fontWeight: Typography.fontBold,
-        color: Colors.gray800,
+        color: Colors.text,
     },
     statLabel: {
         fontSize: Typography.caption,
-        color: Colors.gray500,
-        marginTop: 4,
+        color: Colors.textMuted,
+        marginTop: 2,
     },
     alertBanner: {
         marginHorizontal: Spacing.xl,
@@ -453,37 +488,21 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         ...Shadows.glow,
     },
-    alertBannerGradient: {
+    alertGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         padding: Spacing.lg,
     },
-    alertPulse: {
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        width: 4,
-        backgroundColor: 'rgba(255,255,255,0.3)',
-    },
-    alertPulseInner: {
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        bottom: 0,
-        width: 4,
-        backgroundColor: '#fff',
-    },
-    alertIconContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alertIcon: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: 'rgba(255,255,255,0.2)',
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: Spacing.md,
     },
-    alertInfo: {
+    alertContent: {
         flex: 1,
     },
     alertTitle: {
@@ -491,9 +510,9 @@ const styles = StyleSheet.create({
         fontWeight: Typography.fontBold,
         color: Colors.white,
     },
-    alertText: {
+    alertDesc: {
         fontSize: Typography.bodySmall,
-        color: 'rgba(255, 255, 255, 0.85)',
+        color: 'rgba(255,255,255,0.85)',
         marginTop: 2,
     },
     sectionHeader: {
@@ -507,9 +526,9 @@ const styles = StyleSheet.create({
     sectionTitle: {
         fontSize: Typography.h5,
         fontWeight: Typography.fontSemiBold,
-        color: Colors.gray800,
+        color: Colors.text,
     },
-    viewAllButton: {
+    viewAllBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
@@ -526,15 +545,16 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         padding: Spacing.xxxl,
         marginHorizontal: Spacing.xl,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.bgCard,
         borderRadius: BorderRadius.lg,
-        ...Shadows.small,
+        borderWidth: 1,
+        borderColor: Colors.border,
     },
-    emptyIconContainer: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: Colors.gray100,
+    emptyIcon: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        backgroundColor: Colors.glass,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: Spacing.lg,
@@ -542,12 +562,12 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: Typography.h6,
         fontWeight: Typography.fontSemiBold,
-        color: Colors.gray600,
+        color: Colors.text,
         marginBottom: Spacing.xs,
     },
-    emptySubtitle: {
+    emptyDesc: {
         fontSize: Typography.body,
-        color: Colors.gray400,
+        color: Colors.textMuted,
         textAlign: 'center',
     },
 });
