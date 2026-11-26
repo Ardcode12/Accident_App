@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors, Shadows, Typography, Spacing, BorderRadius } from '../theme';
 
 const AlertCard = ({ accident, onPress }) => {
+    const styles = createStyles();
     const getSeverityConfig = (severity) => {
         switch (severity) {
             case 'critical':
@@ -136,7 +137,7 @@ const AlertCard = ({ accident, onPress }) => {
 
                 {/* Location */}
                 <View style={styles.locationBox}>
-                    <Ionicons name="location" size={16} color={Colors.primary} style={styles.locationIcon} />
+                    <Ionicons name="location" size={16} color={Colors.textMuted} style={styles.locationIcon} />
                     <Text style={styles.locationText} numberOfLines={2}>
                         {accident.location_address ||
                             `${accident.location_lat?.toFixed(4)}, ${accident.location_lng?.toFixed(4)}`}
@@ -175,7 +176,7 @@ const AlertCard = ({ accident, onPress }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     card: {
         flexDirection: 'row',
         backgroundColor: Colors.bgCard,
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
     },
     severityRow: {
@@ -232,7 +233,7 @@ const styles = StyleSheet.create({
     },
     severityLabel: {
         fontSize: Typography.caption,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     statusBadge: {
         flexDirection: 'row',
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
     },
     statusText: {
         fontSize: Typography.caption,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
     locationBox: {
         flexDirection: 'row',
@@ -263,6 +264,7 @@ const styles = StyleSheet.create({
     locationText: {
         flex: 1,
         fontSize: Typography.bodySmall,
+        fontFamily: Typography.fontRegular,
         color: Colors.textSecondary,
         lineHeight: 18,
     },
@@ -283,6 +285,7 @@ const styles = StyleSheet.create({
     },
     metaText: {
         fontSize: Typography.caption,
+        fontFamily: Typography.fontRegular,
         color: Colors.textMuted,
     },
     arrowBtn: {

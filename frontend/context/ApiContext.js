@@ -2,7 +2,7 @@ import React, { createContext, useContext } from 'react';
 
 // Change this to your backend URL
 // For local development with Expo Go, use your computer's IP address
-export const API_URL = 'http://10.217.39.35:8000'; // Update this with your IP
+export const API_URL = 'http://10.71.25.35:8000'; // Update this with your IP
 
 // if the driver ge tehe request then the map should show the path to the accident location and then the driver pick the patient and the map should show for the nearest hospital 
 const ApiContext = createContext();

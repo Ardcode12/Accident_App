@@ -24,6 +24,7 @@ import AlertCard from '../components/AlertCard';
 const { width } = Dimensions.get('window');
 
 const DashboardScreen = ({ navigation }) => {
+    const styles = createStyles();
     const { user, token, updateLocation } = useAuth();
     const { activeAlert, alertHistory, isConnected } = useAlert();
     const [accidents, setAccidents] = useState([]);
@@ -120,13 +121,13 @@ const DashboardScreen = ({ navigation }) => {
             {/* Hero Section */}
             <View style={styles.heroSection}>
                 <LinearGradient
-                    colors={['#1C1C26', '#16161D', '#0F0F14']}
+                    colors={Gradients.hero}
                     style={styles.heroBg}
                 />
 
                 {/* Gradient accent at top */}
                 <LinearGradient
-                    colors={['rgba(255, 107, 107, 0.15)', 'transparent']}
+                    colors={[Colors.glassLight, 'transparent']}
                     style={styles.heroAccent}
                 />
 
@@ -282,7 +283,7 @@ const DashboardScreen = ({ navigation }) => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
             <FlatList
                 data={accidents}
                 renderItem={renderAccident}
@@ -305,7 +306,7 @@ const DashboardScreen = ({ navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -353,10 +354,11 @@ const styles = StyleSheet.create({
     greeting: {
         fontSize: Typography.bodySmall,
         color: Colors.textMuted,
+        fontFamily: Typography.fontRegular,
     },
     userName: {
         fontSize: Typography.h4,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
     },
     notifBtn: {
@@ -382,17 +384,19 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         alignSelf: 'flex-start',
-        backgroundColor: Colors.primaryMuted,
+        backgroundColor: 'rgba(255,255,255,0.07)',
         paddingHorizontal: Spacing.md,
         paddingVertical: Spacing.xs,
         borderRadius: BorderRadius.full,
         marginTop: Spacing.md,
         gap: Spacing.xs,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.12)',
     },
     roleText: {
         fontSize: Typography.caption,
-        fontWeight: Typography.fontMedium,
-        color: Colors.primary,
+        fontFamily: Typography.fontMedium,
+        color: Colors.text,
     },
     statusRow: {
         flexDirection: 'row',
@@ -441,7 +445,7 @@ const styles = StyleSheet.create({
     statusText: {
         fontSize: Typography.caption,
         color: Colors.textMuted,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     statusTextActive: {
         color: Colors.success,
@@ -473,12 +477,13 @@ const styles = StyleSheet.create({
     },
     statNum: {
         fontSize: Typography.h4,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
     },
     statLabel: {
         fontSize: Typography.caption,
         color: Colors.textMuted,
+        fontFamily: Typography.fontRegular,
         marginTop: 2,
     },
     alertBanner: {
@@ -507,12 +512,13 @@ const styles = StyleSheet.create({
     },
     alertTitle: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.white,
     },
     alertDesc: {
         fontSize: Typography.bodySmall,
         color: 'rgba(255,255,255,0.85)',
+        fontFamily: Typography.fontRegular,
         marginTop: 2,
     },
     sectionHeader: {
@@ -525,7 +531,7 @@ const styles = StyleSheet.create({
     },
     sectionTitle: {
         fontSize: Typography.h5,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
     },
     viewAllBtn: {
@@ -535,8 +541,8 @@ const styles = StyleSheet.create({
     },
     viewAllText: {
         fontSize: Typography.bodySmall,
-        color: Colors.primary,
-        fontWeight: Typography.fontMedium,
+        color: Colors.textSecondary,
+        fontFamily: Typography.fontMedium,
     },
     cardWrapper: {
         marginHorizontal: Spacing.xl,
@@ -561,12 +567,13 @@ const styles = StyleSheet.create({
     },
     emptyTitle: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
         marginBottom: Spacing.xs,
     },
     emptyDesc: {
         fontSize: Typography.body,
+        fontFamily: Typography.fontRegular,
         color: Colors.textMuted,
         textAlign: 'center',
     },

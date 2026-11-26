@@ -20,15 +20,28 @@ import { useAuth } from '../context/AuthContext';
 import { useAlert } from '../context/AlertContext';
 import { API_URL } from '../context/ApiContext';
 import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { fetchLiveHospitals, openHospitalNavigation } from '../services/HospitalService';
 
 const { width, height } = Dimensions.get('window');
 
 const AlertDetailScreen = ({ route, navigation }) => {
+    const styles = createStyles();
     const { accident } = route.params;
     const { token, user } = useAuth();
     const { clearActiveAlert } = useAlert();
     const [loading, setLoading] = useState(false);
-    const [accepted, setAccepted] = useState(accident.status === 'accepted');
+    const [accepted, setAccepted] = useState(
+        ['accepted', 'in_progress', 'completed'].includes(accident.status)
+        || accident.accepted_by_user_id === user?.id
+    );
+    const [pickedUp, setPickedUp] = useState(Boolean(accident.picked_up_at || accident.status === 'in_progress'));
+    const [hospital, setHospital] = useState(accident.hospital_name ? {
+        name: accident.hospital_name,
+        address: accident.hospital_address,
+        location_lat: accident.hospital_lat,
+        location_lng: accident.hospital_lng,
+    } : null);
+    const [hospitalSearchError, setHospitalSearchError] = useState(false);
 
     // Animations
     const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -171,14 +184,120 @@ const AlertDetailScreen = ({ route, navigation }) => {
         );
     };
 
+    const getResponseError = async (response, fallback) => {
+        const data = await response.json().catch(() => ({}));
+        return data.detail || fallback;
+    };
+
+    const findHospital = async () => {
+        setLoading(true);
+        setHospitalSearchError(false);
+        try {
+            const hospitals = await fetchLiveHospitals({
+                latitude: accident.location_lat,
+                longitude: accident.location_lng,
+                token,
+                limit: 10,
+                minResults: 1,
+            });
+            const nearestHospital = hospitals[0];
+
+            if (!nearestHospital) throw new Error('No hospital was found within 50 km. Check your connection and retry.');
+
+            const transportResponse = await fetch(`${API_URL}/api/accidents/${accident.id}/transport`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    name: nearestHospital.name,
+                    address: nearestHospital.address,
+                    location_lat: nearestHospital.location_lat,
+                    location_lng: nearestHospital.location_lng,
+                }),
+            });
+            if (!transportResponse.ok) {
+                throw new Error(await getResponseError(transportResponse, 'Hospital destination could not be saved'));
+            }
+
+            setHospital(nearestHospital);
+            Alert.alert(
+                'Hospital Found',
+                `${nearestHospital.name} is the nearest hospital. Start navigation when ready.`,
+                [{ text: 'Navigate to Hospital', onPress: () => openHospitalMaps(nearestHospital) }]
+            );
+        } catch (error) {
+            console.error('Hospital search error:', error);
+            setHospitalSearchError(true);
+            Alert.alert('Hospital Search Unavailable', error.message || 'Could not find a hospital destination. Please retry.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handlePickup = async () => {
+        setLoading(true);
+        try {
+            const pickupResponse = await fetch(`${API_URL}/api/accidents/${accident.id}/pickup`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!pickupResponse.ok) {
+                throw new Error(await getResponseError(pickupResponse, 'Pickup could not be recorded'));
+            }
+
+            setPickedUp(true);
+            Alert.alert('Person Picked Up', 'Pickup recorded. Searching for the nearest emergency hospital.');
+            await findHospital();
+        } catch (error) {
+            console.error('Pickup error:', error);
+            Alert.alert('Pickup Not Recorded', error.message || 'Could not record pickup');
+            setLoading(false);
+        }
+    };
+
+    const openGoogleMapsNavigation = async (latitude, longitude, label) => {
+        const lat = Number(latitude);
+        const lng = Number(longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            Alert.alert('Navigation Unavailable', 'The destination coordinates are invalid.');
+            return;
+        }
+
+        const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+        const nativeUrl = Platform.OS === 'android'
+            ? `google.navigation:q=${lat},${lng}&mode=d`
+            : `comgooglemaps://?daddr=${lat},${lng}&directionsmode=driving`;
+
+        try {
+            const nativeAvailable = await Linking.canOpenURL(nativeUrl);
+            await Linking.openURL(nativeAvailable ? nativeUrl : webUrl);
+        } catch (error) {
+            try {
+                await Linking.openURL(webUrl);
+            } catch (fallbackError) {
+                console.error(`${label} navigation error:`, fallbackError);
+                Alert.alert('Navigation Unavailable', 'Google Maps could not be opened on this device.');
+            }
+        }
+    };
+
     const openMapsApp = () => {
-        const url = `https://www.google.com/maps/dir/?api=1&destination=${accident.location_lat},${accident.location_lng}&travelmode=driving`;
-        Linking.openURL(url);
+        openGoogleMapsNavigation(accident.location_lat, accident.location_lng, 'Accident');
+    };
+
+    const openHospitalMaps = (selectedHospital = hospital) => {
+        if (!selectedHospital) {
+            Alert.alert('Hospital Not Selected', 'Search for a hospital before starting navigation.');
+            return;
+        }
+        openHospitalNavigation(selectedHospital);
     };
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             <ScrollView style={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
                 {/* Location Hero Card (replaces map) */}
@@ -315,6 +434,22 @@ const AlertDetailScreen = ({ route, navigation }) => {
                                 </View>
                             </>
                         )}
+
+                        {hospital && (
+                            <>
+                                <View style={styles.infoSeparator} />
+                                <View style={styles.infoRow}>
+                                    <View style={[styles.infoIconBg, { backgroundColor: Colors.successBg }]}>
+                                        <Ionicons name="medical" size={20} color={Colors.success} />
+                                    </View>
+                                    <View style={styles.infoContent}>
+                                        <Text style={styles.infoLabel}>Hospital Destination</Text>
+                                        <Text style={styles.infoValue}>{hospital.name}</Text>
+                                        {hospital.address ? <Text style={styles.hospitalAddress}>{hospital.address}</Text> : null}
+                                    </View>
+                                </View>
+                            </>
+                        )}
                     </View>
 
                     {/* Action Buttons */}
@@ -356,15 +491,83 @@ const AlertDetailScreen = ({ route, navigation }) => {
                             </>
                         )}
 
-                        {accepted && accident.status !== 'completed' && (
-                            <>
+                         {accepted && accident.status !== 'completed' && user?.user_type === 'ambulance_driver' && !pickedUp && (
+                             <>
+                                 <TouchableOpacity
+                                     style={[styles.navigateButton, loading && styles.disabledButton]}
+                                     onPress={openMapsApp}
+                                     disabled={loading}
+                                     activeOpacity={0.8}
+                                 >
+                                     <LinearGradient colors={Gradients.primary} style={styles.gradientBtn}>
+                                         <Ionicons name="navigate" size={22} color={Colors.white} />
+                                         <Text style={styles.gradientBtnText}>Go to Accident</Text>
+                                     </LinearGradient>
+                                 </TouchableOpacity>
+                                 <TouchableOpacity
+                                     style={[styles.completeButton, loading && styles.disabledButton]}
+                                     onPress={handlePickup}
+                                     disabled={loading}
+                                     activeOpacity={0.8}
+                                 >
+                                     <LinearGradient colors={loading ? [Colors.surface, Colors.bgCard] : Gradients.success} style={styles.gradientBtn}>
+                                         {loading ? <ActivityIndicator color={Colors.white} /> : <>
+                                             <Ionicons name="person-add" size={22} color={Colors.white} />
+                                             <Text style={styles.gradientBtnText}>Picked Up</Text>
+                                         </>}
+                                     </LinearGradient>
+                                 </TouchableOpacity>
+                             </>
+                         )}
+
+                         {accepted && pickedUp && hospital && user?.user_type === 'ambulance_driver' && accident.status !== 'completed' && (
+                             <>
+                                 <TouchableOpacity style={styles.navigateButton} onPress={() => openHospitalMaps()} activeOpacity={0.8}>
+                                     <LinearGradient colors={Gradients.primary} style={styles.gradientBtn}>
+                                         <Ionicons name="medical" size={22} color={Colors.white} />
+                                         <Text style={styles.gradientBtnText}>Go to Hospital</Text>
+                                     </LinearGradient>
+                                 </TouchableOpacity>
+                                 <TouchableOpacity style={[styles.completeButton, loading && styles.disabledButton]} onPress={handleComplete} disabled={loading} activeOpacity={0.8}>
+                                     <LinearGradient colors={loading ? [Colors.surface, Colors.bgCard] : Gradients.success} style={styles.gradientBtn}>
+                                         {loading ? <ActivityIndicator color={Colors.white} /> : <>
+                                             <Ionicons name="checkmark-done" size={22} color={Colors.white} />
+                                             <Text style={styles.gradientBtnText}>Complete</Text>
+                                         </>}
+                                     </LinearGradient>
+                                 </TouchableOpacity>
+                             </>
+                         )}
+
+                         {accepted && pickedUp && !hospital && user?.user_type === 'ambulance_driver' && accident.status !== 'completed' && (
+                             <TouchableOpacity
+                                 style={[styles.retryHospitalButton, loading && styles.disabledButton]}
+                                 onPress={findHospital}
+                                 disabled={loading}
+                                 activeOpacity={0.8}
+                             >
+                                 {loading ? (
+                                     <ActivityIndicator color={Colors.warning} />
+                                 ) : (
+                                     <>
+                                         <Ionicons name="refresh" size={21} color={Colors.warning} />
+                                         <Text style={styles.retryHospitalText}>
+                                             {hospitalSearchError ? 'Retry Hospital Search' : 'Find Nearest Hospital'}
+                                         </Text>
+                                     </>
+                                 )}
+                             </TouchableOpacity>
+                         )}
+
+                         {accepted && accident.status !== 'completed' && user?.user_type !== 'ambulance_driver' && (
+                             <>
                                 <TouchableOpacity
                                     style={styles.navigateButton}
                                     onPress={openMapsApp}
                                     activeOpacity={0.8}
                                 >
                                     <LinearGradient
-                                        colors={Gradients.ocean}
+                                        colors={Gradients.primary}
                                         style={styles.gradientBtn}
                                         start={{ x: 0, y: 0 }}
                                         end={{ x: 1, y: 0 }}
@@ -412,7 +615,7 @@ const AlertDetailScreen = ({ route, navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -471,7 +674,7 @@ const styles = StyleSheet.create({
     },
     heroTitle: {
         fontSize: Typography.h4,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
         marginBottom: Spacing.md,
     },
@@ -508,7 +711,7 @@ const styles = StyleSheet.create({
     openMapsHeroBtnText: {
         fontSize: Typography.bodySmall,
         color: Colors.secondary,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
     // Details Card
     detailsCard: {
@@ -538,7 +741,7 @@ const styles = StyleSheet.create({
     },
     severityText: {
         color: Colors.white,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         fontSize: Typography.caption,
         letterSpacing: 0.5,
     },
@@ -553,7 +756,7 @@ const styles = StyleSheet.create({
     accidentId: {
         fontSize: Typography.bodySmall,
         color: Colors.textMuted,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     infoCard: {
         backgroundColor: Colors.bgCard,
@@ -588,13 +791,20 @@ const styles = StyleSheet.create({
         fontSize: Typography.caption,
         color: Colors.textMuted,
         marginBottom: 4,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     infoValue: {
         fontSize: Typography.body,
         color: Colors.text,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
         lineHeight: 20,
+    },
+    hospitalAddress: {
+        color: Colors.textSecondary,
+        fontSize: Typography.bodySmall,
+        fontFamily: Typography.fontRegular,
+        lineHeight: 18,
+        marginTop: 3,
     },
     actionContainer: {
         flexDirection: 'row',
@@ -615,7 +825,7 @@ const styles = StyleSheet.create({
     rejectButtonText: {
         color: Colors.error,
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
     acceptButton: {
         flex: 1,
@@ -632,6 +842,23 @@ const styles = StyleSheet.create({
         borderRadius: BorderRadius.md,
         overflow: 'hidden',
     },
+    retryHospitalButton: {
+        flex: 1,
+        minHeight: 54,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: BorderRadius.md,
+        borderWidth: 1.5,
+        borderColor: Colors.warning,
+        backgroundColor: Colors.warningBg,
+        gap: Spacing.sm,
+    },
+    retryHospitalText: {
+        color: Colors.warning,
+        fontSize: Typography.body,
+        fontFamily: Typography.fontSemiBold,
+    },
     gradientBtn: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -642,7 +869,7 @@ const styles = StyleSheet.create({
     gradientBtnText: {
         color: Colors.white,
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
     disabledButton: {
         opacity: 0.7,
@@ -662,7 +889,7 @@ const styles = StyleSheet.create({
     completedText: {
         color: Colors.success,
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
 });
 

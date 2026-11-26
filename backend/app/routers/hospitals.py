@@ -5,7 +5,7 @@ from typing import List
 from app.database import get_db
 from app.models.hospital import Hospital
 from app.schemas.hospital import HospitalCreate, HospitalResponse, NearbyHospitalResponse
-from app.services.hospital_service import find_nearby_hospitals, get_all_hospitals
+from app.services.hospital_service import get_all_hospitals
 from app.services.osm_hospital_service import fetch_nearby_hospitals_osm
 
 
@@ -24,42 +24,23 @@ async def get_nearby_hospitals(
     lat: float = Query(..., ge=-90, le=90),
     lng: float = Query(..., ge=-180, le=180),
     limit: int = Query(10, ge=1, le=20),
+    min_results: int = Query(1, ge=1, le=20),
     radius: int = Query(10000, ge=1000, le=50000, description="Search radius in meters"),
-    source: str = Query("osm", description="Data source: 'osm' for real-time or 'db' for local database"),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Get nearby hospitals sorted by distance.
-    
-    - source=osm (default): Fetches real-time data from OpenStreetMap (free, no API key)
-    - source=db: Uses locally stored hospitals from the database
-    """
-    if source == "osm":
-        # Fetch real hospitals from OpenStreetMap
-        hospitals = await fetch_nearby_hospitals_osm(lat, lng, radius_m=radius, limit=limit)
-        
-        if not hospitals:
-            # Fallback to database if OSM fails
-            print("OSM returned no results, falling back to database...")
-            return await _get_db_hospitals(db, lat, lng, limit)
-        
+    """Get live OpenStreetMap hospitals sorted by straight-line distance."""
+    # One bounded live query keeps the tab responsive while returning a full
+    # nearby list. The service sorts by distance before applying the limit.
+    hospitals = await fetch_nearby_hospitals_osm(
+        lat, lng, radius_m=min(radius, 25000), limit=limit
+    )
+    if hospitals:
         return hospitals
-    else:
-        # Use local database
-        return await _get_db_hospitals(db, lat, lng, limit)
 
-
-async def _get_db_hospitals(db: AsyncSession, lat: float, lng: float, limit: int):
-    """Helper to get hospitals from local database."""
-    hospital_distances = await find_nearby_hospitals(db, lat, lng, limit)
-    
-    result = []
-    for hospital, distance in hospital_distances:
-        hospital_dict = HospitalResponse.model_validate(hospital).model_dump()
-        hospital_dict["distance_km"] = round(distance, 2)
-        result.append(NearbyHospitalResponse(**hospital_dict))
-    
-    return result
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Live hospital service is temporarily unavailable. Please retry.",
+    )
 
 
 @router.post("", response_model=HospitalResponse, status_code=status.HTTP_201_CREATED)

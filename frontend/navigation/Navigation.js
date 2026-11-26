@@ -5,7 +5,9 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { Colors, Gradients, BorderRadius, Shadows } from '../theme';
 
 // Screens
@@ -35,8 +37,13 @@ const AuthStack = () => (
     </Stack.Navigator>
 );
 
-const MainTabs = () => (
-    <Tab.Navigator
+const MainTabs = () => {
+    const insets = useSafeAreaInsets();
+    const { isDark } = useTheme();
+    const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 8 : 0);
+
+    return (
+        <Tab.Navigator
         screenOptions={({ route }) => ({
             tabBarIcon: ({ focused, color, size }) => {
                 let iconName;
@@ -57,25 +64,29 @@ const MainTabs = () => (
                         iconName = 'help-outline';
                 }
                 return (
-                    <View style={focused ? styles.activeIconWrapper : null}>
+                    <View style={[styles.iconSlot, focused && { backgroundColor: isDark ? Colors.primaryMuted : '#292929' }]}>
                         <Ionicons name={iconName} size={22} color={color} />
                     </View>
                 );
             },
-            tabBarActiveTintColor: Colors.primary,
-            tabBarInactiveTintColor: Colors.textMuted,
+            tabBarActiveTintColor: isDark ? Colors.primary : '#FCFBF8',
+            tabBarInactiveTintColor: isDark ? Colors.textMuted : '#9A9A96',
             tabBarStyle: {
-                backgroundColor: Colors.bgElevated,
+                backgroundColor: isDark ? Colors.bgElevated : '#111111',
                 borderTopWidth: 1,
                 borderTopColor: Colors.border,
-                paddingTop: 8,
-                paddingBottom: Platform.OS === 'ios' ? 24 : 10,
-                height: Platform.OS === 'ios' ? 85 : 65,
+                paddingTop: 6,
+                paddingBottom: bottomInset,
+                height: 64 + bottomInset,
             },
+            tabBarItemStyle: styles.tabBarItem,
+            tabBarIconStyle: styles.tabBarIcon,
             tabBarLabelStyle: {
                 fontSize: 11,
-                fontWeight: '600',
-                marginTop: 4,
+                fontFamily: 'Poppins_600SemiBold',
+                lineHeight: 15,
+                marginTop: 1,
+                marginBottom: 2,
             },
             headerShown: false,
         })}
@@ -100,8 +111,9 @@ const MainTabs = () => (
             component={ProfileScreen}
             options={{ title: 'Profile' }}
         />
-    </Tab.Navigator>
-);
+        </Tab.Navigator>
+    );
+};
 
 const MainStack = () => (
     <Stack.Navigator
@@ -115,7 +127,7 @@ const MainStack = () => (
             },
             headerTintColor: Colors.text,
             headerTitleStyle: {
-                fontWeight: '600',
+                fontFamily: 'Poppins_600SemiBold',
                 fontSize: 17,
             },
             cardStyle: { backgroundColor: Colors.bg },
@@ -145,22 +157,18 @@ const MainStack = () => (
             component={NavigationScreen}
             options={{ title: 'Navigate' }}
         />
-        <Stack.Screen
-            name="OTPVerification"
-            component={OTPVerificationScreen}
-            options={{ headerShown: false }}
-        />
     </Stack.Navigator>
 );
 
 const Navigation = () => {
     const { isAuthenticated, loading } = useAuth();
+    const { colors: activeColors, mode } = useTheme();
 
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
                 <LinearGradient
-                    colors={[Colors.bg, Colors.bgElevated]}
+                    colors={[activeColors.bg, activeColors.bgElevated]}
                     style={StyleSheet.absoluteFill}
                 />
             </View>
@@ -169,16 +177,17 @@ const Navigation = () => {
 
     return (
         <NavigationContainer
+            key={mode}
             theme={{
                 ...DarkTheme,
                 colors: {
                     ...DarkTheme.colors,
-                    primary: Colors.primary,
-                    background: Colors.bg,
-                    card: Colors.bgElevated,
-                    text: Colors.text,
-                    border: Colors.border,
-                    notification: Colors.primary,
+                    primary: activeColors.primary,
+                    background: activeColors.bg,
+                    card: activeColors.bgElevated,
+                    text: activeColors.text,
+                    border: activeColors.border,
+                    notification: activeColors.primary,
                 },
             }}
         >
@@ -192,10 +201,18 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: Colors.bg,
     },
-    activeIconWrapper: {
-        backgroundColor: Colors.primaryMuted,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+    tabBarItem: {
+        paddingVertical: 0,
+    },
+    tabBarIcon: {
+        width: 48,
+        height: 34,
+    },
+    iconSlot: {
+        width: 44,
+        height: 32,
+        justifyContent: 'center',
+        alignItems: 'center',
         borderRadius: BorderRadius.full,
     },
 });

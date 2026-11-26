@@ -18,11 +18,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../context/ApiContext';
 import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 const { width } = Dimensions.get('window');
 
 const ProfileScreen = () => {
+    const styles = createStyles();
     const { user, token, logout } = useAuth();
+    const { mode, changeTheme } = useTheme();
     const [isAvailable, setIsAvailable] = useState(user?.is_available ?? true);
     const [loading, setLoading] = useState(false);
 
@@ -76,7 +79,7 @@ const ProfileScreen = () => {
             <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Profile Header with Gradient */}
                 <LinearGradient
-                    colors={[Colors.primary, Colors.primaryDark, '#7F1D1D']}
+                    colors={mode === 'dark' ? ['#222222', '#181818', '#111111'] : ['#3A3A3A', '#262626', '#171717']}
                     style={styles.headerGradient}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
@@ -102,7 +105,7 @@ const ProfileScreen = () => {
 
                         {/* Edit Button */}
                         <TouchableOpacity style={styles.editButton}>
-                            <Ionicons name="pencil" size={14} color={Colors.primary} />
+                            <Ionicons name="pencil" size={14} color={Colors.textSecondary} />
                         </TouchableOpacity>
                     </View>
 
@@ -238,7 +241,45 @@ const ProfileScreen = () => {
                     </View>
                 </View>
 
-                {/* Quick Actions */}
+                 {/* Appearance */}
+                 <View style={styles.section}>
+                     <View style={styles.sectionHeader}>
+                         <View style={[styles.sectionIcon, { backgroundColor: Colors.primaryMuted }]}>
+                             <Ionicons name={mode === 'dark' ? 'moon' : 'sunny'} size={16} color={Colors.primary} />
+                         </View>
+                         <Text style={styles.sectionTitle}>Appearance</Text>
+                     </View>
+                     <View style={styles.themeCard}>
+                         <View style={styles.themeIntro}>
+                             <View style={[styles.themeIcon, { backgroundColor: mode === 'dark' ? '#262626' : '#FFF7E6' }]}>
+                                 <Ionicons name={mode === 'dark' ? 'moon-outline' : 'sunny-outline'} size={20} color={mode === 'dark' ? '#FFFFFF' : Colors.warning} />
+                             </View>
+                             <View style={styles.themeCopy}>
+                                 <Text style={styles.themeTitle}>{mode === 'dark' ? 'Dark appearance' : 'Light appearance'}</Text>
+                                 <Text style={styles.themeDescription}>Choose how EmergencyLink looks on your device</Text>
+                             </View>
+                         </View>
+                         <View style={styles.themeOptions}>
+                             {[
+                                 { id: 'light', label: 'Light', icon: 'sunny-outline' },
+                                 { id: 'dark', label: 'Dark', icon: 'moon-outline' },
+                             ].map((option) => (
+                                 <TouchableOpacity
+                                     key={option.id}
+                                     style={[styles.themeOption, mode === option.id && styles.themeOptionActive]}
+                                     onPress={() => changeTheme(option.id)}
+                                     activeOpacity={0.8}
+                                 >
+                                     <Ionicons name={option.icon} size={17} color={mode === option.id ? Colors.primary : Colors.textMuted} />
+                                     <Text style={[styles.themeOptionText, mode === option.id && styles.themeOptionTextActive]}>{option.label}</Text>
+                                     {mode === option.id && <Ionicons name="checkmark-circle" size={17} color={Colors.primary} />}
+                                 </TouchableOpacity>
+                             ))}
+                         </View>
+                     </View>
+                 </View>
+
+                 {/* Quick Actions */}
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
                         <View style={[styles.sectionIcon, { backgroundColor: Colors.glass }]}>
@@ -302,7 +343,7 @@ const ProfileScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -365,7 +406,7 @@ const styles = StyleSheet.create({
     },
     userName: {
         fontSize: Typography.h3,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.white,
         marginBottom: Spacing.sm,
     },
@@ -382,7 +423,7 @@ const styles = StyleSheet.create({
     typeText: {
         color: 'rgba(255, 255, 255, 0.9)',
         fontSize: Typography.bodySmall,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     verifiedBadge: {
         flexDirection: 'row',
@@ -392,7 +433,7 @@ const styles = StyleSheet.create({
     verifiedText: {
         color: '#86EFAC',
         fontSize: Typography.bodySmall,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     emailVerificationBadge: {
         flexDirection: 'row',
@@ -405,7 +446,7 @@ const styles = StyleSheet.create({
     },
     emailVerificationText: {
         fontSize: Typography.caption,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     availabilityWrapper: {
         marginTop: -50,
@@ -433,7 +474,7 @@ const styles = StyleSheet.create({
     },
     availabilityTitle: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
     },
     availabilityContent: {
@@ -456,6 +497,7 @@ const styles = StyleSheet.create({
     },
     availabilityDesc: {
         fontSize: Typography.bodySmall,
+        fontFamily: Typography.fontRegular,
         color: Colors.textSecondary,
     },
     section: {
@@ -477,7 +519,7 @@ const styles = StyleSheet.create({
     },
     sectionTitle: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.textMuted,
         textTransform: 'uppercase',
         letterSpacing: 0.5,
@@ -507,13 +549,14 @@ const styles = StyleSheet.create({
     },
     infoLabel: {
         fontSize: Typography.caption,
+        fontFamily: Typography.fontRegular,
         color: Colors.textMuted,
         marginBottom: 2,
     },
     infoValue: {
         fontSize: Typography.body,
         color: Colors.text,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     divider: {
         height: 1,
@@ -548,24 +591,79 @@ const styles = StyleSheet.create({
     actionText: {
         fontSize: Typography.body,
         color: Colors.text,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     logoutButton: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: Colors.primaryMuted,
+        backgroundColor: 'transparent',
         borderRadius: BorderRadius.md,
         paddingVertical: Spacing.lg,
         borderWidth: 1.5,
-        borderColor: Colors.primary,
+        borderColor: Colors.border,
         gap: Spacing.sm,
     },
     logoutText: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
-        color: Colors.primary,
+        fontFamily: Typography.fontSemiBold,
+        color: Colors.textSecondary,
     },
+    themeCard: {
+        backgroundColor: Colors.bgCard,
+        borderRadius: BorderRadius.lg,
+        borderWidth: 1,
+        borderColor: Colors.borderCard,
+        padding: Spacing.lg,
+    },
+    themeIntro: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: Spacing.lg,
+    },
+    themeIcon: {
+        width: 42,
+        height: 42,
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: Spacing.md,
+    },
+    themeCopy: { flex: 1 },
+    themeTitle: {
+        color: Colors.text,
+        fontSize: Typography.body,
+        fontFamily: Typography.fontSemiBold,
+        marginBottom: 3,
+    },
+    themeDescription: {
+        color: Colors.textSecondary,
+        fontSize: Typography.caption,
+        fontFamily: Typography.fontRegular,
+    },
+    themeOptions: { gap: Spacing.sm },
+    themeOption: {
+        minHeight: 46,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.md,
+        borderRadius: BorderRadius.md,
+        borderWidth: 1,
+        borderColor: Colors.borderLight,
+        backgroundColor: Colors.glass,
+    },
+    themeOptionActive: {
+        borderColor: Colors.borderFocus,
+        backgroundColor: Colors.primaryMuted,
+    },
+    themeOptionText: {
+        flex: 1,
+        marginLeft: Spacing.sm,
+        color: Colors.textSecondary,
+        fontSize: Typography.bodySmall,
+        fontFamily: Typography.fontMedium,
+    },
+    themeOptionTextActive: { color: Colors.text, fontFamily: Typography.fontSemiBold },
 });
 
 export default ProfileScreen;

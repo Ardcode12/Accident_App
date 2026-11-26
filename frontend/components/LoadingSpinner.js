@@ -3,6 +3,7 @@ import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { Colors, Typography } from '../theme';
 
 const LoadingSpinner = ({ message = 'Loading...' }) => {
+    const styles = createStyles();
     return (
         <View style={styles.container}>
             <ActivityIndicator size="large" color={Colors.primary} />
@@ -11,7 +12,7 @@ const LoadingSpinner = ({ message = 'Loading...' }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         justifyContent: 'center',

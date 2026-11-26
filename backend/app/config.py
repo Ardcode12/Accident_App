@@ -23,11 +23,16 @@ class Settings(BaseSettings):
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8000"))
     
-    # Alert Settings
-    DRIVER_SEARCH_RADIUS_KM: float = float(os.getenv("DRIVER_SEARCH_RADIUS_KM", "5"))
-    VOLUNTEER_SEARCH_RADIUS_KM: float = float(os.getenv("VOLUNTEER_SEARCH_RADIUS_KM", "10"))
-    ALERT_TIMEOUT_SECONDS: int = int(os.getenv("ALERT_TIMEOUT_SECONDS", "60"))
+    # Alert Cascade Settings
+    AMBULANCE_INITIAL_RADIUS_KM: float = float(os.getenv("AMBULANCE_INITIAL_RADIUS_KM", "0.5"))
+    VOLUNTEER_INITIAL_RADIUS_KM: float = float(os.getenv("VOLUNTEER_INITIAL_RADIUS_KM", "0.25"))
+    RADIUS_INCREMENT_KM: float = float(os.getenv("RADIUS_INCREMENT_KM", "0.5"))
+    ALERT_INTERVAL_SECONDS: int = int(os.getenv("ALERT_INTERVAL_SECONDS", "10"))
+    CASCADE_MAX_DURATION_MINUTES: int = int(os.getenv("CASCADE_MAX_DURATION_MINUTES", "30"))
     
+    # Admin Dashboard
+    ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD", "admin123")
+
     # SMTP Email Configuration
     SMTP_SERVER: str = os.getenv("SMTP_SERVER", "smtp.gmail.com")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))

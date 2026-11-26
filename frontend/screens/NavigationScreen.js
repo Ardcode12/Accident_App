@@ -9,6 +9,7 @@ import {
     StatusBar,
     Platform,
     ActivityIndicator,
+    Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +19,7 @@ import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '.
 const { width, height } = Dimensions.get('window');
 
 const NavigationScreen = ({ route, navigation }) => {
+    const styles = createStyles();
     const { accident } = route.params;
     const [userLocation, setUserLocation] = useState(null);
     const [loadingLocation, setLoadingLocation] = useState(true);
@@ -63,14 +65,35 @@ const NavigationScreen = ({ route, navigation }) => {
         return R * c;
     };
 
-    const openGoogleMaps = () => {
-        const url = `https://www.google.com/maps/dir/?api=1&destination=${accident.location_lat},${accident.location_lng}&travelmode=driving`;
-        Linking.openURL(url);
+    const openGoogleMaps = async () => {
+        const latitude = Number(accident.location_lat);
+        const longitude = Number(accident.location_lng);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            Alert.alert('Navigation Unavailable', 'The accident coordinates are invalid.');
+            return;
+        }
+
+        const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
+        const nativeUrl = Platform.OS === 'android'
+            ? `google.navigation:q=${latitude},${longitude}&mode=d`
+            : `comgooglemaps://?daddr=${latitude},${longitude}&directionsmode=driving`;
+
+        try {
+            const nativeAvailable = await Linking.canOpenURL(nativeUrl);
+            await Linking.openURL(nativeAvailable ? nativeUrl : webUrl);
+        } catch (error) {
+            try {
+                await Linking.openURL(webUrl);
+            } catch (fallbackError) {
+                console.error('Google Maps navigation error:', fallbackError);
+                Alert.alert('Navigation Unavailable', 'Google Maps could not be opened on this device.');
+            }
+        }
     };
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Top Section - Location Visual */}
             <View style={styles.heroSection}>
@@ -87,7 +110,7 @@ const NavigationScreen = ({ route, navigation }) => {
                     <View style={styles.connectionVisual}>
                         {/* Your Location */}
                         <View style={styles.locationPoint}>
-                            <LinearGradient colors={Gradients.ocean} style={styles.locationDot}>
+                            <LinearGradient colors={Gradients.primary} style={styles.locationDot}>
                                 <Ionicons name="person" size={20} color={Colors.white} />
                             </LinearGradient>
                             <Text style={styles.locationPointLabel}>You</Text>
@@ -200,7 +223,7 @@ const NavigationScreen = ({ route, navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -264,7 +287,7 @@ const styles = StyleSheet.create({
     locationPointLabel: {
         fontSize: Typography.caption,
         color: Colors.textSecondary,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
     connectionLine: {
         flex: 1,
@@ -293,7 +316,7 @@ const styles = StyleSheet.create({
     distanceFloatingText: {
         fontSize: Typography.caption,
         color: Colors.text,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
     },
     // Info Card
     infoCard: {
@@ -341,11 +364,11 @@ const styles = StyleSheet.create({
     statLabel: {
         fontSize: Typography.caption,
         color: Colors.textMuted,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     statValue: {
         fontSize: Typography.h4,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
     },
     statDivider: {
@@ -403,7 +426,7 @@ const styles = StyleSheet.create({
     navigateButtonText: {
         color: Colors.white,
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
 });
 

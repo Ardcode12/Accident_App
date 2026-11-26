@@ -23,6 +23,7 @@ const { width, height } = Dimensions.get('window');
 const OTP_LENGTH = 6;
 
 const OTPVerificationScreen = ({ route, navigation }) => {
+    const styles = createStyles();
     const { email, fromRegistration } = route.params || {};
     const { completeLogin } = useAuth();
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -159,24 +160,55 @@ const OTPVerificationScreen = ({ route, navigation }) => {
 
             if (fromRegistration) {
                 setVerificationSuccess(true);
-                setTimeout(async () => {
-                    const result = await completeLogin();
-                    if (!result.success) {
-                        Alert.alert('Error', 'Failed to complete login');
-                        navigation.replace('Login');
-                    }
+                setLoading(false);
+                // Wait for the success animation to display, then complete login
+                setTimeout(() => {
+                    performCompleteLogin();
                 }, 1800);
             } else {
+                setLoading(false);
                 Alert.alert('Verified!', 'Email verified successfully.', [
                     { text: 'OK', onPress: () => navigation.goBack() },
                 ]);
             }
         } catch (error) {
+            setLoading(false);
             Alert.alert('Failed', error.message);
             setOtp(['', '', '', '', '', '']);
             inputRefs.current[0]?.focus();
-        } finally {
-            setLoading(false);
+        }
+    };
+
+    const performCompleteLogin = async () => {
+        try {
+            const result = await completeLogin();
+            if (result.success) {
+                // completeLogin sets token & user in AuthContext, which changes
+                // isAuthenticated to true. This swaps AuthStack -> MainStack
+                // automatically via Navigation.js. No explicit navigation needed.
+                // But as a safety fallback, if we're still on this screen after
+                // a short delay, force navigate.
+                setTimeout(() => {
+                    // If we're still mounted (i.e. navigator didn't swap), force it
+                    try {
+                        navigation.reset({
+                            index: 0,
+                            routes: [{ name: 'Login' }],
+                        });
+                    } catch (e) {
+                        // Screen already unmounted (navigator swapped) — this is expected
+                    }
+                }, 500);
+            } else {
+                Alert.alert('Error', 'Failed to complete login. Please login manually.', [
+                    { text: 'OK', onPress: () => navigation.replace('Login') },
+                ]);
+            }
+        } catch (error) {
+            console.error('completeLogin error:', error);
+            Alert.alert('Error', 'Something went wrong. Please login manually.', [
+                { text: 'OK', onPress: () => navigation.replace('Login') },
+            ]);
         }
     };
 
@@ -212,11 +244,11 @@ const OTPVerificationScreen = ({ route, navigation }) => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Background */}
             <View style={styles.bgContainer}>
-                <LinearGradient colors={['#0F0F14', '#16161D', '#0F0F14']} style={StyleSheet.absoluteFill} />
+                <LinearGradient colors={Gradients.heroSubtle} style={StyleSheet.absoluteFill} />
                 <Animated.View
                     style={[
                         styles.orb,
@@ -364,7 +396,7 @@ const OTPVerificationScreen = ({ route, navigation }) => {
                     activeOpacity={0.85}
                 >
                     <LinearGradient
-                        colors={loading ? ['#3D3D52', '#2D2D3D'] : Gradients.primary}
+                        colors={loading ? [Colors.surface, Colors.bgCard] : Gradients.primary}
                         style={styles.verifyBtnGradient}
                     >
                         {loading ? (
@@ -404,7 +436,7 @@ const OTPVerificationScreen = ({ route, navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -419,14 +451,14 @@ const styles = StyleSheet.create({
     orb1: {
         width: 280,
         height: 280,
-        backgroundColor: Colors.primary,
+        backgroundColor: Colors.surfaceLighter,
         top: -80,
         right: -80,
     },
     orb2: {
         width: 200,
         height: 200,
-        backgroundColor: Colors.accent,
+        backgroundColor: Colors.surface,
         bottom: 100,
         left: -80,
     },
@@ -453,7 +485,7 @@ const styles = StyleSheet.create({
     },
     successTitle: {
         fontSize: Typography.h2,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.white,
         textAlign: 'center',
     },
@@ -501,7 +533,7 @@ const styles = StyleSheet.create({
         width: 80,
         height: 80,
         borderRadius: 24,
-        backgroundColor: Colors.primary,
+        backgroundColor: Colors.surfaceLighter,
         top: -12,
         left: -12,
     },
@@ -514,7 +546,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: Typography.h3,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
     },
     subtitle: {
@@ -524,7 +556,7 @@ const styles = StyleSheet.create({
     },
     email: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.primary,
         marginTop: Spacing.xs,
     },
@@ -540,7 +572,7 @@ const styles = StyleSheet.create({
     },
     otpLabel: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
         color: Colors.textSecondary,
         textAlign: 'center',
         marginBottom: Spacing.lg,
@@ -558,7 +590,7 @@ const styles = StyleSheet.create({
         borderColor: Colors.border,
         backgroundColor: Colors.bgInput,
         fontSize: Typography.h4,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         textAlign: 'center',
         color: Colors.text,
     },
@@ -592,13 +624,13 @@ const styles = StyleSheet.create({
         color: Colors.textMuted,
     },
     timerBold: {
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.primary,
     },
     expiredText: {
         fontSize: Typography.caption,
         color: Colors.error,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
         textAlign: 'center',
     },
     verifyBtn: {
@@ -615,7 +647,7 @@ const styles = StyleSheet.create({
     },
     verifyBtnText: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.white,
     },
     resendRow: {
@@ -630,7 +662,7 @@ const styles = StyleSheet.create({
     },
     resendLink: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.primary,
     },
     resendWait: {

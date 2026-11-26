@@ -15,10 +15,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useAuth } from '../context/AuthContext';
-import { API_URL } from '../context/ApiContext';
 import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '../theme';
+import { fetchLiveHospitals, openHospitalNavigation } from '../services/HospitalService';
 
 const HospitalsScreen = () => {
+    const styles = createStyles();
     const { token } = useAuth();
     const [hospitals, setHospitals] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -34,14 +35,13 @@ const HospitalsScreen = () => {
                 accuracy: Location.Accuracy.High,
             });
 
-            const url = `${API_URL}/api/hospitals/nearby?lat=${location.coords.latitude}&lng=${location.coords.longitude}&limit=10`;
-            const response = await fetch(url, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                },
+            const data = await fetchLiveHospitals({
+                latitude: location.coords.latitude,
+                longitude: location.coords.longitude,
+                token,
+                limit: 10,
+                minResults: 10,
             });
-            const data = await response.json();
             setHospitals(data);
         } catch (error) {
             console.error('Fetch hospitals error:', error);
@@ -63,8 +63,7 @@ const HospitalsScreen = () => {
     };
 
     const openMaps = (hospital) => {
-        const url = `https://www.google.com/maps/dir/?api=1&destination=${hospital.location_lat},${hospital.location_lng}&travelmode=driving`;
-        Linking.openURL(url);
+        openHospitalNavigation(hospital);
     };
 
     const renderHospital = ({ item, index }) => (
@@ -75,7 +74,7 @@ const HospitalsScreen = () => {
             <View style={styles.hospitalContent}>
                 <View style={styles.hospitalHeader}>
                     <View style={styles.hospitalIcon}>
-                        <LinearGradient colors={Gradients.primary} style={styles.hospitalIconGradient}>
+                        <LinearGradient colors={['#2A2A2A', '#1A1A1A']} style={styles.hospitalIconGradient}>
                             <Ionicons name="medical" size={22} color={Colors.white} />
                         </LinearGradient>
                     </View>
@@ -147,7 +146,7 @@ const HospitalsScreen = () => {
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
-                <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+                <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
                 <View style={styles.loadingIconBg}>
                     <Ionicons name="medical" size={32} color={Colors.primary} />
                 </View>
@@ -159,7 +158,7 @@ const HospitalsScreen = () => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
             <FlatList
                 data={hospitals}
                 renderItem={renderHospital}
@@ -196,7 +195,7 @@ const HospitalsScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -239,7 +238,7 @@ const styles = StyleSheet.create({
     headerText: {
         fontSize: Typography.bodySmall,
         color: Colors.textSecondary,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     hospitalCard: {
         flexDirection: 'row',
@@ -276,7 +275,7 @@ const styles = StyleSheet.create({
     },
     hospitalName: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
         marginBottom: 4,
     },
@@ -294,7 +293,7 @@ const styles = StyleSheet.create({
     distanceText: {
         fontSize: Typography.caption,
         color: Colors.secondary,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     facilitiesContainer: {
         flexDirection: 'row',
@@ -316,7 +315,7 @@ const styles = StyleSheet.create({
     facilityText: {
         fontSize: Typography.tiny,
         color: Colors.textSecondary,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     emergencyBadge: {
         backgroundColor: Colors.successBg,
@@ -337,14 +336,14 @@ const styles = StyleSheet.create({
         paddingVertical: Spacing.md,
         borderRadius: BorderRadius.md,
         borderWidth: 1.5,
-        borderColor: Colors.primary,
-        backgroundColor: Colors.primaryMuted,
+        borderColor: Colors.border,
+        backgroundColor: Colors.glass,
         gap: Spacing.sm,
     },
     callButtonText: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontSemiBold,
-        color: Colors.primary,
+        fontFamily: Typography.fontSemiBold,
+        color: Colors.text,
     },
     navigationButton: {
         flex: 1,
@@ -361,7 +360,7 @@ const styles = StyleSheet.create({
     navigationButtonText: {
         color: Colors.white,
         fontSize: Typography.body,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
     },
     emptyContainer: {
         alignItems: 'center',
@@ -382,7 +381,7 @@ const styles = StyleSheet.create({
     },
     emptyTitle: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
         marginBottom: Spacing.xs,
     },

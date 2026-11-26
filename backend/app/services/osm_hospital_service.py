@@ -3,11 +3,17 @@ Service to fetch real hospitals from OpenStreetMap via the Overpass API.
 Free, no API key or billing required.
 """
 import httpx
+import time
 from typing import List, Dict, Optional
 from geopy.distance import geodesic
 
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_URLS = [
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+]
+LIVE_CACHE_TTL_SECONDS = 300
+_live_cache = {}
 
 
 async def fetch_nearby_hospitals_osm(
@@ -28,27 +34,40 @@ async def fetch_nearby_hospitals_osm(
     Returns:
         List of hospital dicts sorted by distance
     """
-    # Overpass QL query: find hospitals and clinics near the given point
+    cache_key = (round(lat, 3), round(lng, 3), radius_m, limit)
+    cached = _live_cache.get(cache_key)
+    if cached and time.monotonic() - cached[0] < LIVE_CACHE_TTL_SECONDS:
+        return cached[1]
+
+    # Query actual hospitals only; clinics and specialty offices are not suitable
+    # ambulance destinations unless they are explicitly mapped as hospitals.
     query = f"""
-    [out:json][timeout:15];
+    [out:json][timeout:30];
     (
       node["amenity"="hospital"](around:{radius_m},{lat},{lng});
       way["amenity"="hospital"](around:{radius_m},{lat},{lng});
       relation["amenity"="hospital"](around:{radius_m},{lat},{lng});
-      node["amenity"="clinic"](around:{radius_m},{lat},{lng});
-      way["amenity"="clinic"](around:{radius_m},{lat},{lng});
     );
-    out center body;
+    out center tags;
     """
 
     try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            response = await client.post(
-                OVERPASS_URL,
-                data={"data": query},
-            )
-            response.raise_for_status()
-            data = response.json()
+        data = None
+        headers = {"User-Agent": "EmergencyLink/1.0 hospital-navigation"}
+        async with httpx.AsyncClient(timeout=15.0, headers=headers) as client:
+            for overpass_url in OVERPASS_URLS:
+                try:
+                    response = await client.get(overpass_url, params={"data": query})
+                    response.raise_for_status()
+                    candidate = response.json()
+                    if isinstance(candidate, dict) and "elements" in candidate:
+                        data = candidate
+                        break
+                except (httpx.HTTPError, ValueError) as error:
+                    print(f"Overpass endpoint failed ({overpass_url}): {error}")
+
+        if data is None:
+            return []
 
         hospitals = []
         seen_names = set()  # Deduplicate by name
@@ -57,7 +76,10 @@ async def fetch_nearby_hospitals_osm(
             tags = element.get("tags", {})
             name = tags.get("name", "").strip()
 
-            if not name or name in seen_names:
+            if not name:
+                name = "Hospital"
+
+            if name in seen_names:
                 continue
             seen_names.add(name)
 
@@ -65,7 +87,7 @@ async def fetch_nearby_hospitals_osm(
             h_lat = element.get("lat") or element.get("center", {}).get("lat")
             h_lng = element.get("lon") or element.get("center", {}).get("lon")
 
-            if not h_lat or not h_lng:
+            if h_lat is None or h_lng is None:
                 continue
 
             # Calculate distance
@@ -91,7 +113,9 @@ async def fetch_nearby_hospitals_osm(
 
         # Sort by distance and limit
         hospitals.sort(key=lambda h: h["distance_km"])
-        return hospitals[:limit]
+        result = hospitals[:limit]
+        _live_cache[cache_key] = (time.monotonic(), result)
+        return result
 
     except Exception as e:
         print(f"Overpass API error: {e}")

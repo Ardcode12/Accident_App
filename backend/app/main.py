@@ -2,7 +2,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.database import create_tables
-from app.routers import auth, accidents, hospitals, devices
+from app.routers import auth, accidents, hospitals, devices, admin
 from app.websocket.manager import manager
 from app.utils.security import decode_access_token
 
@@ -39,6 +39,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(accidents.router, prefix="/api")
 app.include_router(hospitals.router, prefix="/api")
 app.include_router(devices.router)  # /api prefix is in the router itself
+app.include_router(admin.router)    # /api/admin prefix is in the router itself
 
 
 @app.get("/")

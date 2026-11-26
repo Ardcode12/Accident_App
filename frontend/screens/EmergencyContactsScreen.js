@@ -71,13 +71,14 @@ const EMERGENCY_CONTACTS = [
 ];
 
 const EmergencyContactsScreen = () => {
+    const styles = createStyles();
     const callNumber = (number) => {
         Linking.openURL(`tel:${number}`);
     };
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Header Info */}
@@ -142,7 +143,7 @@ const EmergencyContactsScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -170,7 +171,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: Typography.h4,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
         marginBottom: Spacing.sm,
     },
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
     },
     contactName: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
         marginBottom: 3,
     },
@@ -229,7 +230,7 @@ const styles = StyleSheet.create({
     },
     contactNumber: {
         fontSize: Typography.h5,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
     },
     callIconBg: {
         width: 30,

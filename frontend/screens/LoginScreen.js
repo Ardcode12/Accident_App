@@ -24,6 +24,7 @@ import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '.
 const { width, height } = Dimensions.get('window');
 
 const LoginScreen = ({ navigation }) => {
+    const styles = createStyles();
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -133,12 +134,12 @@ const LoginScreen = ({ navigation }) => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Animated Background */}
             <View style={styles.bgContainer}>
                 <LinearGradient
-                    colors={['#0F0F14', '#16161D', '#0F0F14']}
+                    colors={Gradients.heroSubtle}
                     style={StyleSheet.absoluteFill}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
@@ -385,7 +386,7 @@ const LoginScreen = ({ navigation }) => {
                                     activeOpacity={0.85}
                                 >
                                     <LinearGradient
-                                        colors={loading ? ['#3D3D52', '#2D2D3D'] : Gradients.primary}
+                                        colors={loading ? [Colors.surface, Colors.bgCard] : Gradients.primary}
                                         style={styles.loginBtnGradient}
                                         start={{ x: 0, y: 0 }}
                                         end={{ x: 1, y: 0 }}
@@ -443,7 +444,7 @@ const LoginScreen = ({ navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -458,26 +459,26 @@ const styles = StyleSheet.create({
     orb1: {
         width: 300,
         height: 300,
-        backgroundColor: Colors.primary,
+        backgroundColor: Colors.surfaceLighter,
         top: -80,
         right: -80,
-        opacity: 0.25,
+        opacity: 0.6,
     },
     orb2: {
         width: 250,
         height: 250,
-        backgroundColor: Colors.accent,
+        backgroundColor: Colors.surfaceLight,
         bottom: height * 0.25,
         left: -100,
-        opacity: 0.2,
+        opacity: 0.5,
     },
     orb3: {
         width: 180,
         height: 180,
-        backgroundColor: Colors.secondary,
+        backgroundColor: Colors.surface,
         bottom: -60,
         right: -40,
-        opacity: 0.15,
+        opacity: 0.4,
     },
     gridOverlay: {
         ...StyleSheet.absoluteFillObject,
@@ -523,12 +524,13 @@ const styles = StyleSheet.create({
     },
     brandName: {
         fontSize: Typography.h2,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
         letterSpacing: 0.5,
     },
     tagline: {
         fontSize: Typography.body,
+        fontFamily: Typography.fontRegular,
         color: Colors.textSecondary,
         marginTop: Spacing.xs,
     },
@@ -566,7 +568,7 @@ const styles = StyleSheet.create({
     statusText: {
         fontSize: Typography.caption,
         color: Colors.success,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
     },
     formCard: {
         borderRadius: BorderRadius.xl,
@@ -583,11 +585,12 @@ const styles = StyleSheet.create({
     },
     formTitle: {
         fontSize: Typography.h4,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
     },
     formSubtitle: {
         fontSize: Typography.body,
+        fontFamily: Typography.fontRegular,
         color: Colors.textSecondary,
         marginTop: Spacing.xs,
     },
@@ -596,7 +599,7 @@ const styles = StyleSheet.create({
     },
     fieldLabel: {
         fontSize: Typography.bodySmall,
-        fontWeight: Typography.fontMedium,
+        fontFamily: Typography.fontMedium,
         color: Colors.textSecondary,
         marginBottom: Spacing.sm,
         marginLeft: Spacing.xs,
@@ -621,6 +624,7 @@ const styles = StyleSheet.create({
         paddingVertical: Spacing.lg,
         paddingHorizontal: Spacing.md,
         fontSize: Typography.body,
+        fontFamily: Typography.fontRegular,
         color: Colors.text,
     },
     eyeButton: {
@@ -632,8 +636,8 @@ const styles = StyleSheet.create({
     },
     forgotText: {
         fontSize: Typography.bodySmall,
-        color: Colors.primary,
-        fontWeight: Typography.fontMedium,
+        color: Colors.textSecondary,
+        fontFamily: Typography.fontMedium,
     },
     loginBtn: {
         borderRadius: BorderRadius.md,
@@ -649,7 +653,7 @@ const styles = StyleSheet.create({
     },
     loginBtnText: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.white,
     },
     divider: {
@@ -665,6 +669,7 @@ const styles = StyleSheet.create({
     dividerText: {
         marginHorizontal: Spacing.md,
         fontSize: Typography.caption,
+        fontFamily: Typography.fontRegular,
         color: Colors.textMuted,
     },
     socialRow: {
@@ -690,12 +695,13 @@ const styles = StyleSheet.create({
     },
     registerText: {
         fontSize: Typography.body,
+        fontFamily: Typography.fontRegular,
         color: Colors.textSecondary,
     },
     registerLink: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontBold,
-        color: Colors.primary,
+        fontFamily: Typography.fontBold,
+        color: Colors.text,
     },
     securityBadge: {
         flexDirection: 'row',
@@ -706,6 +712,7 @@ const styles = StyleSheet.create({
     },
     securityText: {
         fontSize: Typography.caption,
+        fontFamily: Typography.fontRegular,
         color: Colors.textMuted,
     },
 });

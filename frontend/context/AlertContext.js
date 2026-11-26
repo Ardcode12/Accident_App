@@ -210,6 +210,36 @@ export const AlertProvider = ({ children }) => {
                 }
                 break;
 
+            case 'ACCIDENT_EXPIRED':
+                // Request timed out after 30 minutes
+                if (activeAlert?.id === data.accident_id) {
+                    setActiveAlert(null);
+                }
+                await Notifications.scheduleNotificationAsync({
+                    content: {
+                        title: '⏰ Alert Expired',
+                        body: data.message || 'The accident request has expired.',
+                        data: { accident_id: data.accident_id },
+                    },
+                    trigger: null,
+                });
+                break;
+
+            case 'ACCIDENT_REASSIGNED':
+                // A nearer driver was assigned, you've been replaced
+                if (activeAlert?.id === data.accident_id) {
+                    setActiveAlert(null);
+                }
+                await Notifications.scheduleNotificationAsync({
+                    content: {
+                        title: '📋 Response Reassigned',
+                        body: data.message || 'A closer responder has been assigned. Sorry for the inconvenience.',
+                        data: { accident_id: data.accident_id },
+                    },
+                    trigger: null,
+                });
+                break;
+
             case 'PONG':
                 // Keep-alive response
                 break;

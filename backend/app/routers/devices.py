@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 from typing import List, Optional
 from datetime import datetime
+import asyncio
 from app.database import get_db
 from app.models.device import Device
 from app.models.esp_alert import ESPAlert
@@ -18,6 +19,7 @@ from app.services.location_service import (
 )
 from app.websocket.manager import manager
 from app.utils.security import decode_access_token
+from app.services.tamil_nadu_location_service import enrich_accident_location_by_id
 
 
 router = APIRouter(prefix="/api", tags=["Devices & ESP"])
@@ -102,86 +104,109 @@ async def trigger_esp_alert(
     Creates an alert for ESP to pick up, and also creates an accident record.
     Sends WebSocket alerts to NEAREST ambulance drivers first, then volunteers.
     """
-    # Get latest GPS location from mobile
-    lat = data.location_lat or latest_location.get("lat")
-    lng = data.location_lng or latest_location.get("lng")
+    # Get latest GPS location from mobile.
+    # Use explicit `is not None` (not `or`) so that 0.0 is never treated as falsy.
+    lat = data.location_lat if data.location_lat is not None else latest_location.get("lat")
+    lng = data.location_lng if data.location_lng is not None else latest_location.get("lng")
+
+    # A real GPS position is required for routing and district analytics.
+    if lat is None or lng is None:
+        raise HTTPException(status_code=422, detail="Current GPS location is required")
+
+    # Reject (0.0, 0.0) — this is the GPS default when no fix is available,
+    # not a real location (it's in the Gulf of Guinea, off West Africa).
+    if lat == 0.0 and lng == 0.0:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid GPS coordinates (0, 0). Ensure the mobile app has a real GPS fix before alerting."
+        )
 
     accident_id = None
 
-    # Create accident record if we have location
-    if lat is not None and lng is not None:
-        accident = Accident(
-            location_lat=lat,
-            location_lng=lng,
-            severity=AccidentSeverity.HIGH if (data.ml_confidence or 0) > 0.85 else AccidentSeverity.MEDIUM,
-            description=f"ML detected accident (confidence: {data.ml_confidence:.1%})" if data.ml_confidence else "ML detected accident",
-            device_id="ml_detector",
-            status=AccidentStatus.PENDING
-        )
-        db.add(accident)
-        await db.commit()
-        await db.refresh(accident)
-        accident_id = accident.id
+    # Create accident record
+    accident = Accident(
+        location_lat=lat,
+        location_lng=lng,
+        severity=AccidentSeverity.HIGH if (data.ml_confidence or 0) > 0.85 else AccidentSeverity.MEDIUM,
+        description=f"ML detected accident (confidence: {data.ml_confidence:.1%})" if data.ml_confidence else "ML detected accident",
+        device_id="ml_detector",
+        detection_source="ml_camera",
+        ml_confidence=data.ml_confidence,
+        status=AccidentStatus.PENDING
+    )
+    db.add(accident)
+    await db.commit()
+    await db.refresh(accident)
+    asyncio.create_task(enrich_accident_location_by_id(accident.id))
+    accident_id = accident.id
 
-        # Build alert message
-        alert_message = {
-            "type": "NEW_ACCIDENT",
-            "accident": {
-                "id": accident.id,
-                "location_lat": lat,
-                "location_lng": lng,
-                "severity": accident.severity.value,
-                "description": accident.description,
-                "reported_at": accident.reported_at.isoformat() if accident.reported_at else None
-            }
+    # Build alert message
+    alert_message = {
+        "type": "NEW_ACCIDENT",
+        "accident": {
+            "id": accident.id,
+            "location_lat": lat,
+            "location_lng": lng,
+            "severity": accident.severity.value,
+            "description": accident.description,
+            "reported_at": accident.reported_at.isoformat() if accident.reported_at else None
         }
+    }
 
-        # Find NEAREST ambulance drivers (within search radius)
-        nearby_ambulance = await find_nearby_ambulance_drivers(db, lat, lng)
-        sent_count = 0
+    # Find NEAREST ambulance drivers (within search radius)
+    nearby_ambulance = await find_nearby_ambulance_drivers(db, lat, lng)
+    sent_count = 0
 
-        if nearby_ambulance:
-            user_ids = [user.id for user, dist in nearby_ambulance]
+    if nearby_ambulance:
+        user_ids = [user.id for user, dist in nearby_ambulance]
+        sent_count = await manager.send_to_users(alert_message, user_ids)
+        print(f"  📍 Alert sent to {sent_count}/{len(nearby_ambulance)} nearby ambulance drivers")
+        for user, dist in nearby_ambulance:
+            print(f"     → {user.name} ({dist:.1f} km away)")
+    
+    if sent_count == 0:
+        # Fallback: find nearby volunteer drivers
+        nearby_volunteers = await find_nearby_volunteer_drivers(db, lat, lng)
+        if nearby_volunteers:
+            alert_message["type"] = "NEW_ACCIDENT_FALLBACK"
+            alert_message["message"] = "No ambulance drivers available. Your help is needed!"
+            user_ids = [user.id for user, dist in nearby_volunteers]
             sent_count = await manager.send_to_users(alert_message, user_ids)
-            print(f"  📍 Alert sent to {sent_count}/{len(nearby_ambulance)} nearby ambulance drivers")
-            for user, dist in nearby_ambulance:
-                print(f"     → {user.name} ({dist:.1f} km away)")
+            print(f"  📍 Alert sent to {sent_count}/{len(nearby_volunteers)} nearby volunteer drivers")
         
         if sent_count == 0:
-            # Fallback: find nearby volunteer drivers
-            nearby_volunteers = await find_nearby_volunteer_drivers(db, lat, lng)
-            if nearby_volunteers:
-                alert_message["type"] = "NEW_ACCIDENT_FALLBACK"
-                alert_message["message"] = "No ambulance drivers available. Your help is needed!"
-                user_ids = [user.id for user, dist in nearby_volunteers]
-                sent_count = await manager.send_to_users(alert_message, user_ids)
-                print(f"  📍 Alert sent to {sent_count}/{len(nearby_volunteers)} nearby volunteer drivers")
-            
-            if sent_count == 0:
-                # Last resort: broadcast to ALL connected ambulance/volunteer drivers
-                print(f"  ⚠️ No nearby drivers found, broadcasting to all connected drivers")
-                sent_count = await manager.broadcast_to_type(alert_message, "ambulance_driver")
-                sent_count += await manager.broadcast_to_type(alert_message, "volunteer_driver")
-                print(f"  📡 Broadcast sent to {sent_count} connected drivers")
+            # Last resort: broadcast to ALL connected ambulance/volunteer drivers
+            print(f"  ⚠️ No nearby drivers found, broadcasting to all connected drivers")
+            sent_count = await manager.broadcast_to_type(alert_message, "ambulance_driver")
+            sent_count += await manager.broadcast_to_type(alert_message, "volunteer_driver")
+            print(f"  📡 Broadcast sent to {sent_count} connected drivers")
 
-        # Update accident status
-        accident.status = AccidentStatus.ALERTED
-        accident.alerted_at = datetime.utcnow()
+    # Update accident status
+    accident.status = AccidentStatus.ALERTED
+    accident.alerted_at = datetime.utcnow()
 
-    # Create ESP alert (for ESP polling)
-    esp_alert = ESPAlert(
-        accident_id=accident_id,
-        severity=data.severity,
-        message=data.message or "Accident detected by ML model",
-        ml_confidence=data.ml_confidence,
-        is_acknowledged=False
-    )
-    db.add(esp_alert)
-    await db.commit()
-    await db.refresh(esp_alert)
+    # Create ESP alert (DISABLED as per request)
+    # esp_alert = ESPAlert(
+    #     accident_id=accident_id,
+    #     severity=data.severity,
+    #     message=data.message or "Accident detected by ML model",
+    #     ml_confidence=data.ml_confidence,
+    #     is_acknowledged=False
+    # )
+    # db.add(esp_alert)
+    # await db.commit()
+    # await db.refresh(esp_alert)
 
-    print(f"ESP Alert created: id={esp_alert.id}, accident_id={accident_id}, confidence={data.ml_confidence}")
-    return esp_alert
+    print(f"Accident processed (ESP disabled): accident_id={accident_id}, confidence={data.ml_confidence}")
+    return {
+        "id": 0,
+        "accident_id": accident_id,
+        "severity": data.severity,
+        "message": "ESP Disabled",
+        "ml_confidence": data.ml_confidence,
+        "is_acknowledged": True,
+        "created_at": datetime.utcnow()
+    }
 
 
 @router.get("/esp/pending", response_model=List[ESPAlertResponse])

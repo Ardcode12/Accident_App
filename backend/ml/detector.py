@@ -40,7 +40,7 @@ except ImportError:
 import cv2
 
 # ─── Configuration ───
-DEFAULT_STREAM_URL = "http://10.217.39.95:8080/video"  # IP Webcam default on hotspot
+DEFAULT_STREAM_URL = "http://10.197.107.56:8080/video"  # IP Webcam default on hotspot
 DEFAULT_BACKEND_URL = "http://localhost:8000"
 CONFIDENCE_THRESHOLD = 0.7
 COOLDOWN_SECONDS = 30
@@ -52,10 +52,13 @@ IMG_SIZE = (224, 224)
 # 3-class model from Colab training
 CLASS_NAMES = ['no_accident', 'normal_traffic', 'accident']
 
-# Model directory (backend/model/)
-MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "model")
+# Model directory — look in same dir as script first, fallback to backend/model/
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_PARENT_MODEL_DIR = os.path.join(os.path.dirname(_SCRIPT_DIR), "model")
+MODEL_DIR = _SCRIPT_DIR if os.path.exists(os.path.join(_SCRIPT_DIR, "accident_model_fp16.tflite")) or \
+                           os.path.exists(os.path.join(_SCRIPT_DIR, "best_model.h5")) else _PARENT_MODEL_DIR
 
-# Model paths in priority order (TFLite preferred — avoids Keras version issues)
+
 MODEL_PATHS = {
     'tflite_fp16': os.path.join(MODEL_DIR, 'accident_model_fp16.tflite'),
     'tflite_int8': os.path.join(MODEL_DIR, 'accident_model_int8.tflite'),
@@ -297,15 +300,19 @@ def run_detection(stream_url, backend_url, model_type):
 
                     # Get GPS location
                     lat, lng = get_latest_location(backend_url)
-                    if lat and lng:
-                        print(f"  📍 Location: ({lat}, {lng})")
-                    else:
-                        print(f"  ⚠️ No GPS location available, sending alert without coords")
 
-                    # Trigger alert
-                    if trigger_alert(backend_url, confidence, lat, lng):
-                        last_alert_time = current_time
-                        print(f"  ⏱️ Cooldown: {COOLDOWN_SECONDS}s before next alert\n")
+                    # Guard: do NOT send alert without a real GPS fix.
+                    # lat/lng == None means the mobile app hasn't sent GPS yet.
+                    # lat/lng == 0.0 means an invalid default — also blocked.
+                    if not lat or not lng or (lat == 0.0 and lng == 0.0):
+                        print(f"  ⛔ ALERT BLOCKED — No valid GPS location available. "
+                              f"Make sure the mobile app is running and has GPS permission.")
+                    else:
+                        print(f"  📍 Location: ({lat}, {lng})")
+                        # Trigger alert only when we have a real location
+                        if trigger_alert(backend_url, confidence, lat, lng):
+                            last_alert_time = current_time
+                            print(f"  ⏱️ Cooldown: {COOLDOWN_SECONDS}s before next alert\n")
                 else:
                     remaining = int(COOLDOWN_SECONDS - (current_time - last_alert_time))
                     print(f"  ⏱️ Cooldown active ({remaining}s remaining)")

@@ -22,6 +22,7 @@ import { Colors, Gradients, Shadows, Typography, Spacing, BorderRadius } from '.
 const { width, height } = Dimensions.get('window');
 
 const RegisterScreen = ({ navigation }) => {
+    const styles = createStyles();
     const { register } = useAuth();
     const [userType, setUserType] = useState('ambulance_driver');
     const [formData, setFormData] = useState({
@@ -195,12 +196,12 @@ const RegisterScreen = ({ navigation }) => {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle={Colors.bg === '#0A0A0A' ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
             {/* Background */}
             <View style={styles.bgContainer}>
                 <LinearGradient
-                    colors={['#0F0F14', '#16161D', '#0F0F14']}
+                    colors={Gradients.heroSubtle}
                     style={StyleSheet.absoluteFill}
                 />
                 <Animated.View
@@ -403,7 +404,7 @@ const RegisterScreen = ({ navigation }) => {
                             activeOpacity={0.85}
                         >
                             <LinearGradient
-                                colors={loading ? ['#3D3D52', '#2D2D3D'] : Gradients.primary}
+                                colors={loading ? [Colors.surface, Colors.bgCard] : Gradients.primary}
                                 style={styles.registerBtnGradient}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 0 }}
@@ -440,7 +441,7 @@ const RegisterScreen = ({ navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const createStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: Colors.bg,
@@ -455,14 +456,14 @@ const styles = StyleSheet.create({
     orb1: {
         width: 280,
         height: 280,
-        backgroundColor: Colors.primary,
+        backgroundColor: Colors.surfaceLighter,
         top: -60,
         right: -80,
     },
     orb2: {
         width: 200,
         height: 200,
-        backgroundColor: Colors.accent,
+        backgroundColor: Colors.surface,
         bottom: 150,
         left: -80,
     },
@@ -489,7 +490,7 @@ const styles = StyleSheet.create({
     },
     headerTitle: {
         fontSize: Typography.h5,
-        fontWeight: Typography.fontBold,
+        fontFamily: Typography.fontBold,
         color: Colors.text,
     },
     headerSubtitle: {
@@ -527,7 +528,7 @@ const styles = StyleSheet.create({
     },
     sectionTitle: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
     },
     roleRow: {
@@ -565,7 +566,7 @@ const styles = StyleSheet.create({
     },
     roleTitle: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.text,
     },
     roleTitleActive: {
@@ -600,7 +601,7 @@ const styles = StyleSheet.create({
         borderColor: Colors.border,
     },
     inputFocused: {
-        borderColor: Colors.primary,
+        borderColor: Colors.borderFocus,
         backgroundColor: Colors.surface,
     },
     inputIcon: {
@@ -611,6 +612,7 @@ const styles = StyleSheet.create({
         paddingVertical: Spacing.lg,
         paddingHorizontal: Spacing.md,
         fontSize: Typography.body,
+        fontFamily: Typography.fontRegular,
         color: Colors.text,
     },
     eyeBtn: {
@@ -641,7 +643,7 @@ const styles = StyleSheet.create({
     },
     registerBtnText: {
         fontSize: Typography.h6,
-        fontWeight: Typography.fontSemiBold,
+        fontFamily: Typography.fontSemiBold,
         color: Colors.white,
     },
     loginRow: {
@@ -656,8 +658,8 @@ const styles = StyleSheet.create({
     },
     loginLink: {
         fontSize: Typography.body,
-        fontWeight: Typography.fontBold,
-        color: Colors.primary,
+        fontFamily: Typography.fontBold,
+        color: Colors.textSecondary,
     },
     termsText: {
         fontSize: Typography.caption,

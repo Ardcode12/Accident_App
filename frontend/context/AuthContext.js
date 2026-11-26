@@ -121,6 +121,9 @@ export const AuthProvider = ({ children }) => {
             const pendingToken = await AsyncStorage.getItem('pending_token');
             const pendingUser = await AsyncStorage.getItem('pending_user');
 
+            console.log('[completeLogin] pendingToken exists:', !!pendingToken);
+            console.log('[completeLogin] pendingUser exists:', !!pendingUser);
+
             if (pendingToken && pendingUser) {
                 await AsyncStorage.setItem('token', pendingToken);
                 await AsyncStorage.setItem('user', pendingUser);
@@ -129,14 +132,17 @@ export const AuthProvider = ({ children }) => {
                 await AsyncStorage.removeItem('pending_token');
                 await AsyncStorage.removeItem('pending_user');
 
+                console.log('[completeLogin] About to set token and user in state...');
                 setToken(pendingToken);
                 setUser(JSON.parse(pendingUser));
+                console.log('[completeLogin] State updated. isAuthenticated should now be true.');
 
                 return { success: true };
             }
+            console.log('[completeLogin] No pending data found!');
             return { success: false, error: 'No pending login found' };
         } catch (error) {
-            console.error('Complete login error:', error);
+            console.error('[completeLogin] Error:', error);
             return { success: false, error: 'Failed to complete login' };
         }
     };
